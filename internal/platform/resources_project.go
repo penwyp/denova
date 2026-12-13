@@ -25,6 +25,18 @@ type ProjectContentHost interface {
 	CreateProjectAsset(context.Context, string, string, []byte) error
 }
 
+// ProjectManuscript exposes only the native structure and the visible prose
+// paths in reading order. Callers read individual chapters through /file.
+type ProjectManuscript struct {
+	Structure string   `json:"structure" jsonschema:"enum=chapters,enum=volumes,enum=sections"`
+	Paths     []string `json:"paths"`
+}
+
+// ProjectManuscriptHost is optional for hosts without a native Book service.
+type ProjectManuscriptHost interface {
+	ReadProjectManuscript(context.Context, string) (ProjectManuscript, error)
+}
+
 func projectContentPath(caller *activation, path string) error {
 	if portablepath.Validate(path) != nil {
 		return failure("INVALID_ARGUMENT", "Content path must be portable and relative")
@@ -56,12 +68,34 @@ func projectContentError(err error) error {
 }
 
 func (s *ResourceService) serveProjectContent(w http.ResponseWriter, request *http.Request, runtime *Runtime, caller *activation, route string) {
+	projectID := caller.context.Scope.ProjectID
+	if route == "/project-content/manuscript" {
+		if request.Method != http.MethodGet {
+			writeError(w, failure("NOT_FOUND", "Unknown manuscript method"))
+			return
+		}
+		if !slices.Contains(caller.release.Manifest.ProjectContent, "chapters") {
+			writeError(w, failure("PERMISSION_DENIED", "Manuscript access requires the chapters directory"))
+			return
+		}
+		host, ok := s.host.(ProjectManuscriptHost)
+		if !ok {
+			writeError(w, failure("UNSUPPORTED", "Project manuscript service is unavailable"))
+			return
+		}
+		manuscript, err := host.ReadProjectManuscript(request.Context(), projectID)
+		if err != nil {
+			writeError(w, err)
+			return
+		}
+		writeResponse(w, http.StatusOK, manuscript)
+		return
+	}
 	files, available := s.host.(ProjectContentHost)
 	if !available {
 		writeError(w, failure("NOT_CONFIGURED", "Project file service is unavailable"))
 		return
 	}
-	projectID := caller.context.Scope.ProjectID
 	if route == "/project-content/file" {
 		var input ContentDocument
 		if request.Method == http.MethodGet {

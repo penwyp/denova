@@ -22,10 +22,26 @@
         <div class="tools">
           <button class="primary" id="bundleImport" data-t="bundleImport"></button>
           <input type="file" accept=".json" id="bundleFile" hidden>
+          <button id="nativeExport" data-t="nativeExport" hidden></button>
           <button id="bundleExport" data-t="bundleExport" hidden></button>
           <button id="feedback" data-t="feedback" hidden></button>
           <button id="bundleRoll" data-t="bundleRoll" hidden></button>
         </div>
+      </div>
+      <div class="nativeBox">
+        <div class="line">
+          <label class="nativeCheck"><input type="checkbox" id="nativeEnable"><span data-t="nativeEnable"></span></label>
+          <div id="nativeChoices" class="tools">
+            <select id="nativeLayout" data-label="nativeLayout">
+              <option value="chapters" data-t="chaptersLayout"></option>
+              <option value="volumes" data-t="volumesLayout"></option>
+              <option value="sections" data-t="sectionsLayout"></option>
+            </select>
+            <button id="nativeFill" data-t="nativeFill" hidden></button>
+          </div>
+        </div>
+        <small id="nativeLayoutHint"></small>
+        <p id="nativeReport" role="status" hidden></p>
       </div>
       <p id="libEmpty" data-t="libEmpty"></p>
       <div class="line" id="libStats" hidden>

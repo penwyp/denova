@@ -125,7 +125,7 @@ profile_id = "local"
                 host.kill()
 
 
-def install(request, origin, archive):
+def install(request, origin, archive, structure="chapters"):
     def post(path, data, content_type="application/json"):
         response = request.post(origin + path, headers={"Origin": origin, "Content-Type": content_type}, data=data)
         if not response.ok:
@@ -137,11 +137,12 @@ def install(request, origin, archive):
     manifest = candidate["manifest"]
     permissions = manifest["permissions"]
     grants = permissions["required"] + permissions["optional"]
-    allowed = {"assets.read", "assets.write", "project.content.read", "project.content.write", "agents.run"}
+    allowed = {"assets.read", "assets.write", "project.content.read", "project.content.write",
+               "library.read", "library.write", "agents.run"}
     if manifest["id"] != "penwyp.serial-studio" or set(grants) != allowed:
         raise ValueError("Unexpected plugin or permissions")
     post(packages + "install", {"candidateId": candidate["candidateId"], "grants": grants})
-    post("/api/books/create", {"title": BOOK, "author": "测试", "structure": "chapters"})
+    return post("/api/books/create", {"title": BOOK, "author": "测试", "structure": structure})["project_id"]
 
 
 def open_panel(page, origin):

@@ -53,11 +53,11 @@ function on(target, fn, event = 'click') {
   el.addEventListener(event, async e => {
     if (operating || running) return
     operating = true
-    const loading = ['file', 'resume', 'read', 'apply', 'searchBtn', 'saveEdition', 'bundleFile', 'bundleRoll', 'bundleExport', 'saveCard', 'approveCard', 'rejectCard'].includes(el.id)
-    if (loading) reading(true)
+    const loading = ['file', 'resume', 'read', 'apply', 'searchBtn', 'saveEdition', 'bundleFile', 'nativeFill', 'nativeExport', 'bundleRoll', 'bundleExport', 'saveCard', 'approveCard', 'rejectCard'].includes(el.id)
+    if (loading) { reading(true); client.setState({busy:true,dirty:pending.size > 0}) }
     try { await fn(e) } catch (err) { handle(err) }
     finally {
-      if (loading) reading(false)
+      if (loading) { reading(false); client.setState({busy:false,dirty:pending.size > 0}) }
       operating = false
     }
   })
@@ -71,6 +71,12 @@ function dirty(name = 'draft', value = true) {
 
 async function appearance() {
   const lang = client.context.locale === 'zh-CN' ? 'zh-CN' : 'en-US'
+  // The host also emits appearance updates when a panel changes its busy
+  // state. Reapplying static labels would replace the active book title.
+  if (labels.brand && document.documentElement.lang === lang) {
+    document.documentElement.dataset.theme = client.context.theme
+    return
+  }
   const strings = await (await fetch('./locales/' + lang + '.json')).json()
   if ((client.context.locale === 'zh-CN' ? 'zh-CN' : 'en-US') !== lang) return
   labels = strings
@@ -117,7 +123,7 @@ function download(filename, content) {
   notify(t('readyExport'))
 }
 
-const api = { client, $, t, on, confirm, notify, download, dirty, runModel }
+const api = { client, $, t, on, capable, confirm, notify, download, dirty, runModel }
 const archive = editions({ ...api, edit, getChapter: () => chapterId })
 const outline = outlineView(api)
 const shelf = library(api, { pending, refresh:refreshSaved, write:useLibrary })

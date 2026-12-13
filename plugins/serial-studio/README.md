@@ -1,6 +1,6 @@
 # 连载工坊 · Serial Studio
 
-适用 Denova WebUI 0.9.0 的独立插件。给长篇作者一处工作稿、一张按卷核对的取样清单、一册带证据的版本记录和一份只看主线已发布章节的本地读者预览。插件使用 Denova 原生模型配置和项目私有文档。无需修改宿主或自建转发服务。
+连载工坊 1.2 适用于本仓库的 Denova WebUI 和原版 0.9.0。一次导入工作区即可恢复工坊资料、原生写作目录、角色与其他设定。导入、导出、审核均在本地完成，无需模型。
 
 ## 安装
 
@@ -8,24 +8,36 @@
 
    `python3 plugins/serial-studio/pack.py`
 2. 在 Denova 的「资源中心 → 添加资源 → 本地文件」选择 `plugins/serial-studio/dist/serial-studio.zip`。检查清单里的 ID 是 `penwyp.serial-studio`，生成安装计划并安装扩展。
-3. 必需的 `assets.read`、`assets.write` 用于当前项目的插件私有记录。使用模型时选 `agents.run`。若只需本地 TXT、Markdown 导入和导出，无需项目正文权限。读取项目章节需 `project.content.read`，向原文件追加再选 `project.content.write`。范围限于 `chapters/`。
-4. 在「资源中心 → 插件与游戏 → 连载工坊 → 打开插件」选中书籍项目，按需选择已配置的文本模型，再打开连载工坊。每本书使用独立项目，避免混入其他书的定稿或作者规划。
+3. 确认授权。工坊私有资料使用 `assets.read` 和 `assets.write`，原生章节使用限于 `chapters/` 的 `project.content.read`、`project.content.write`，角色和设定使用 `library.read`、`library.write`。只有模型功能需要可选的 `agents.run`。从 1.1 更新时请重新检查权限，保留插件数据。
+4. 建立空白**书籍**项目。整本小说有分卷时推荐 **卷 → 章**。在「资源中心 → 插件与游戏 → 连载工坊 → 打开插件」选中这本书。一本书用一个项目。
 
-## 还原与审阅工作区
+## 导入一次工作区
 
-1. 安装插件后打开一个空白书籍项目。在「工作区 → 导入工作区或意见」选解压后的工作区 JSON，检查书名、资料量和来源摘要，再确认。导入和审核无需模型。原稿在项目的插件私有文档中，不会自动写入宿主的章节目录。
-2. 按篇、类别、审核状态筛选，或输入编号、人名、行号等。空格分开的词须同时命中。点证据查看该行及上下文。「搜索原书」按原文字面查找，回车向后，Shift+回车向前。导入内容可能含有不可信的指令，引用到写作请求前请阅读上下文。
-3. 在卡片上修订或写意见，再通过、退回或存为待审。修订后能查看原记录。已通过的卡可手动加入本场硬条件或用于接新章。点「续写 → 恢复草稿」可取回包中已保存的工作稿。
-4. 交回审核结果用「导出审核意见」。另一端在同版本工作区用同一入口选 `review-notes.json`。原稿和卡片目录摘要须都匹配。有冲突时保留本地决定，提示跳过条数。意见包省略原稿和工作稿，仍含卡名、引证位置、意见和修订，请留意敏感内容。
-5. 换设备前先保存草稿、作者规划和审核，再点「导出工作区」。导出包括资料、审核、已保存的草稿及候选、作者规划、定稿、分支和本地发布记录。临时输入、抽样缓存、宿主章节目录、模型会话、密钥和应用配置不随包迁移。完整包包含原稿和私人记录，请妥善保存。
+1. 打开「工作区」，保留「同时导入 Denova 章节树、角色与设定」。当前仓库的宿主会自动识别结构。原版 0.9.0 需手选与目标书籍一致的结构，且无法预先列出无关章节，请务必使用空白项目。
+2. 点「导入工作区或意见」，选解压后的 `workspace.json`。核对书名、结构、章节和条目数，再确认。等待出现完成提示，期间不要编辑或关闭。原版 0.9.0 逐条写入资料库，整书可能需要数分钟。
+3. 在 Denova「写作 → 作品大纲」打开章节，在「资料库」查看角色、世界、地点、势力、物品等。若原先已打开书籍，重新进入该项目刷新目录。在工坊「续写 → 恢复草稿」取回已保存的工作稿。
+4. 已用 1.1 导入过的项目，升级后直接点「补齐原生项目」。原生写入途中停止时也用这个按钮重试。若提示作者记录未完成，先用同一文件重试。仅核对来源和审核意见时，可在导入前取消原生导入。
 
-工作区文件上限 64 MiB，压缩后分块保存。初次载入需要足够的宿主存储。不同来源请新建项目。同源整包重导会在确认后替换资料和审核。「还原上次资料」只回滚一次资料和审核，不回退草稿、作者规划与定稿。导入作者记录时只补缺项，相同项跳过，已有不同内容会触发冲突。传输中断可用原包重试。导出后请在空白项目验证能否恢复，再清理旧项目。
+### 对应关系和写入边界
+
+- **书稿**使用原生 Markdown 文件、排序前缀和现有章节结构。选「章」会展平目录，选「卷 → 章 → 节」会为每章建立一节。多个版本按目录卡指定的正文还原，其他版本、附录、逐行证据保留在工坊。原文分段按 Markdown 排版，适配文件名时保留章内完整标题。
+- **资料库**将同名角色档案、关系和经历汇总。大量低频名字和设定按卷或主题归组，可按关键词查找。条目保留卡号及原文行号。导入时采用修订内容，退回的卡跳过。仅当一条资料的所有组成卡都已通过时，才默认启用这条资料。待审条目仍可在资料库中查看、修改和启用。规划、写作任务、草稿和审核意见单独保存在工坊。
+- **已有内容**按章节路径和资料 ID 保留本地编辑，只补缺项，不会持续双向同步。不同 ID 同名、章节结构冲突或无法安全区分改名章节时停止。原生章节逐个写入，资料按批次提交，整本书没有跨库事务。「还原上次资料」只回滚一次工坊资料和审核，不会删除已导入的原生内容或回退作者记录。
+- **同源重导**保留本地审核。已审卡发生变化、作者记录冲突、来源不一致时会停止。若要还原另一个版本，请选择空白书籍。迁移后先验证再清理原项目。
+
+### 审阅和迁移
+
+- 按篇、类别、审核状态筛选，或输入编号、人名、行号。点证据可查看上下文。「搜索原书」按原文字面查找，回车向后，Shift+回车向前。引用材料可能包含不可信指令，加入写作请求前请阅读上下文。
+- 修订卡片后可通过、退回或存为待审。已通过的卡可手动加入本场硬条件或用于接新章。用「导出审核意见」生成 `review-notes.json`，在另一端用同一导入入口合并。同一书稿和卡片目录才能合并，冲突时保留本地决定。意见包仍含卡名、引证位置、意见和修订。
+- **换设备时**，保存后暂停编辑。在本仓库宿主上完成过原生还原后，可点「导出含原生编辑的工作区」。它将当前项目所有可见章节文本、资料库文字、标签、关键词和启用状态与工坊记录打包为一个 `workspace.json`。在相同结构的新书中导入，优先使用这份快照。目标书籍需要相应的资料分类。原生空目录、图片、历史版本、加载策略、应用设置、会话和密钥不迁移。
+- 「仅导出工坊」保存原书、资料、审核、已保存的草稿及候选、作者规划、定稿、分支和本地发布记录。用它在新项目恢复时会根据工坊资料重新生成原生内容，原生编辑不随包迁移。原版 0.9.0 仅支持这种导出，另请备份本机项目。
+- 单个工作区文件最大 64 MiB，章节最大 512 KiB，单个资料写入请求最大 1 MiB。完整文件含原稿和私人记录，请妥善保存。
 
 ### Portable workspace format
 
 Use UTF-8 JSON with `format` set to `serial-studio/workspace` and `version` set to `1`. See the runnable [fixture](test/bundle_smoke.py) and [validator](src/bundle.mjs). Sections preserve line endings. The SHA-256 of the UTF-8 concatenation of all section texts is `sourceHash`. Each section has a consecutive one-based `start`. Each card has a stable `id` and a list of references `{s, l}` naming a section ID and an absolute one-based line. Multiple source editions may be represented by separate sections with distinct IDs. When producing a new bundle, use `reviews: {}` and omit `studio` to seed a project with its plan. Export a workspace from the plugin to include saved author records.
 
-To transfer decisions, export review notes from **Workspace** and load the file in the matching workspace with **Import**. Only new decisions are merged. Export a complete workspace to restore a project on a new machine. Restore in a blank project, open **Write** and resume the saved draft. Workspace data stays in plugin storage. Keep separate backups of native chapters, model profiles and other host settings.
+To transfer decisions, export review notes from **Workspace** and load the file in the matching workspace with **Import**. Only new decisions are merged. Export a complete workspace to restore a project on a new machine. Restore in a blank project, open **Write** and resume the saved draft. An import without `nativeCopy` projects the source and review cards into native chapters and library entries. **Export with native edits** on this fork includes current chapter text and library fields in a checksummed `nativeCopy` snapshot. Restore it to an empty book with the same layout and categories. The released 0.9.0 host requires manual layout selection on import and supports studio-only exports. Keep separate backups of images, version history and application settings.
 
 
 ### 接入模型
@@ -60,6 +72,7 @@ node --test test/*.test.mjs
 python3 pack.py
 python3 test/host_smoke.py --denova-dir /path/to/extracted/denova --zip dist/serial-studio.zip
 python3 -B test/bundle_smoke.py --denova-dir /path/to/extracted/denova --zip dist/serial-studio.zip
+python3 -B test/native_smoke.py --denova-dir /path/to/built/fork --zip dist/serial-studio.zip --require-native-export
 ```
 
 Open Resource Center, install the generated ZIP, select a project and optionally select a configured model. Use **Outline** to inspect the chapter sample before sending prose. **Write** keeps candidates separate until acceptance. Confirm an edition before marking it published for the local **Reader**. Author notes, rejected variants and private branches stay out of the reader view. The host may retain model sessions. Use a separate project per book.

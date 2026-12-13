@@ -59,6 +59,7 @@ SDK 与类型在 `internal/platform/assets/sdk/client.mjs`、`client.d.mts`，�
 | GET /library/items | library.read | `offset=0&limit=50&query=...`；返回 `{ items, total, nextOffset? }` |
 | GET /library/items/{id} | library.read | 返回一条完整资料 |
 | POST /library/items | library.write | `{ item, baseRevision?, sourceName?, sourceId?, sourceHash? }`；新增或按修订采用到原生资料库 |
+| POST /library/items/batch | library.write | `{ items: [{ item, sourceName?, sourceId?, sourceHash? }] }` → `{ created: string[], existing: string[] }`，每批提交 1–100 条，只支持新增和重放 |
 | GET /assets/content | assets.read | `kind=project、generated或shared&path=规范相对路径`；返回媒体字节 |
 | POST /assets/upload | assets.write | `application/octet-stream` 媒体字节；返回 `{ asset, mimeType, sizeBytes }` |
 | GET /assets/documents | assets.read | 当前 Project、本扩展的 JSON 文件名列表 `{ items }` |
@@ -68,6 +69,10 @@ SDK 与类型在 `internal/platform/assets/sdk/client.mjs`、`client.d.mts`，�
 共享文档只接受单层规范 `.json` 文件名和最多 512 KiB 的有效 JSON。expectedRevision 缺省或 null 表示仅创建，已有文档必须提交读取的准确 revision；冲突不覆盖。shared 媒体按内容摘要保存，支持 PNG/JPEG/WebP/GIF 及 WAV/MP3/Ogg/FLAC，单文件最多 32 MiB。宿主不解释业务 JSON；作者自行验证 format/schemaVersion。它们归属 Project Store 的 `extensions/<pluginId>/content/`，同包面板和不同会话的工具可共享，其他插件或 Project 无权读取。
 
 资料字段为 `id、type、name、tags、briefDescription、updatedAt、enabled、keywords?、content?、image?`。列表省略正文，`limit` 为 1–100，`offset` 非负；query 不区分大小写，在名称、类型、简介、标签和关键词中匹配。`nextOffset` 缺失表示没有下一页。详细读取正文最多 1 MiB，超限返回 `LIMIT_EXCEEDED`，不截断；扩展应按用户选择加载正文，再遵循自身模型上下文预算。
+
+批量导入时，整个 JSON 请求体最多 1 MiB。每条 `item` 都要提供稳定的 `id`（1–200 字节，只允许 Unicode 字母、数字、`-` 和 `_`）、非空的 `name` 和 `content`，并用 `enabled` 指定是否启用。名称不能含 `[[` 或 `]]`。填写 `type` 时请使用当前 Project 的分类 ID。请省略 `baseRevision` 和 `item.image`，即使传入 `null` 也会被拒绝。
+
+每批独立提交。成功时返回 HTTP 200，`created` 列出本次新增的 ID，`existing` 列出同一 ID 下资料内容一致、可直接复用的 ID。两个数组只包含请求中的 ID，调用无需 `library.read`。批内 ID 重复、同一 ID 的资料内容不同或不同 ID 重名（跨分类，忽略首尾空白和大小写）都会返回 `DOCUMENT_CONFLICT`，整批不写入。需要修改已有资料时，使用单条 `POST /library/items`，将上次读取的 `updatedAt` 作为 `baseRevision`。
 
 `image` 是 `{ "kind": "project", "path": "assets/lore/example.png" }`。`project` 表示已绑定 Project 的 `assets/` 目录，`generated` 表示当前扩展图像资源范围内生成的图片，`shared` 表示当前扩展采用到 Project 的媒体。已安装插件的 Project/Session 调用共享同一 Project、同一插件的图像资源；游戏、Story 工具及预览保留各自范围。路径必须是规范 `/` 相对路径，不允许绝对路径、链接、大小写冲突或目录逃逸。SVG 和其他活动内容不提供。
 
@@ -83,10 +88,17 @@ SDK 与类型在 `internal/platform/assets/sdk/client.mjs`、`client.d.mts`，�
 
 | 方法与路径 | 权限 | 输入或结果 |
 | --- | --- | --- |
+| GET /project-content/manuscript | project.content.read | 无参数，返回当前 Book 的 `{ structure, paths: string[] }`，清单须声明 `chapters` |
 | GET /project-content/file?path=comic/comic.json | project.content.read | `{ content, revision }`；不存在返回 NOT_FOUND，文本最多 512 KiB |
 | PUT /project-content/file | project.content.write | `{ path, content, expectedRevision }` → `{ revision }`；首次写入使用 `missing`，后续使用准确修订 |
 | POST /project-content/assets?path=comic/assets/ref.png | project.content.write | 原始 raster 字节 → `{ asset, mimeType, sizeBytes }`，最多 32 MiB |
 | POST /project-content/adopt | project.content.write + assets.read | `{ path, asset }`，采用授权图片为新的不可变作品文件 |
+
+读取章节树时，凭证必须绑定 Book Project，清单的 `projectContent` 必须包含 `"chapters"`。`structure` 沿用原生章节预设 `chapters`（章）、`volumes`（卷 / 章）或 `sections`（卷 / 章 / 节）。未设置预设时，宿主根据已有目录推断结构，保留原目录和预设不变。
+
+`paths` 按原生阅读顺序一次返回全部可见的 `.md` 和 `.txt` 正文文件路径，例如 `chapters/v00001-上卷/ch00001-初见.md`。空书返回 `[]`。结果省略目录节点、隐藏文件和正文，需要正文时按路径调用 `GET /project-content/file`。非 Book 项目、缺少目录授权或章节树包含符号链接时返回 `PERMISSION_DENIED`，无效的章节预设返回 `INVALID_ARGUMENT`。
+
+兼容旧宿主时，可先检查 `GET /openapi.json` 的 `paths` 是否包含 `/project-content/manuscript` 和 `/library/items/batch`。缺少批量接口时可逐条调用 `POST /library/items`，每条写入独立生效。
 
 读取作品图片使用 `GET /assets/content?kind=project&path=comic/...`，同时需要 `assets.read` 和 `project.content.read`。作品路径不包含绝对路径、端口或 blob URL；保存使用既有 Project 文件修改与版本服务。其他插件声明相同目录并被授权时可以访问；此声明是目录权限边界，不是插件私有数据空间。
 

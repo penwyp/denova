@@ -1,6 +1,18 @@
 import { digest } from './archive.mjs'
 import { fail } from './workspace.mjs'
 
+// Replaying a full workspace must preserve saved local decisions as well.
+// Reject changes to a reviewed card instead of applying its decision to new text.
+export function retainReviews(active,incoming) {
+  if (!active || !Object.keys(active.reviews).length) return incoming.reviews
+  const current = new Map(active.cards.map(card => [card.id,card]))
+  const next = new Map(incoming.cards.map(card => [card.id,card]))
+  for (const id of Object.keys(active.reviews)) {
+    if (JSON.stringify(current.get(id)) !== JSON.stringify(next.get(id))) fail('feedbackMismatch')
+  }
+  return {...incoming.reviews,...active.reviews}
+}
+
 /** Bind portable decisions to the exact card edition, not just to the same book.
  * A feedback-only file omits the manuscript, draft and unreviewed material. */
 export async function feedbackFor(data) {

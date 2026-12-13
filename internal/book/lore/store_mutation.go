@@ -260,11 +260,22 @@ func (s *Store) ApplyOperations(message string, ops []Operation) (ApplyResult, e
 	if len(ops) == 0 {
 		return ApplyResult{}, errors.New("没有可执行的资料库操作")
 	}
+	return s.ApplyPreparedOperations(message, func(Collection) ([]Operation, error) { return ops, nil })
+}
+
+// ApplyPreparedOperations plans against the same snapshot that will be saved.
+// Prepare must treat the collection as read-only and never call Store mutators.
+// An empty plan is a successful replay and does not rewrite the collection.
+func (s *Store) ApplyPreparedOperations(message string, prepare func(Collection) ([]Operation, error)) (ApplyResult, error) {
 	s.mutationMu.Lock()
 	defer s.mutationMu.Unlock()
 
 	collection, err := s.loadOrCreate()
 	if err != nil {
+		return ApplyResult{}, err
+	}
+	ops, err := prepare(collection)
+	if err != nil || len(ops) == 0 {
 		return ApplyResult{}, err
 	}
 

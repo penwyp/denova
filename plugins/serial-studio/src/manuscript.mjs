@@ -113,7 +113,7 @@ export function splitBook(text) {
 
 // Project chapters may be nested in volume and section directories. Validate
 // the portable path as supplied, without rewriting which file it addresses.
-function checkPath(path) {
+export function checkPath(path) {
   if (typeof path !== 'string' || !path.startsWith('chapters/') || !/\.(?:md|txt)$/i.test(path)
       || path !== path.normalize('NFC') || encoder.encode(path).length > 2048) {
     throw failure('CHAPTER_PATH')

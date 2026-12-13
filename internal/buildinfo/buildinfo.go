@@ -9,6 +9,6 @@ var Version = "dev"
 var Distribution = "web"
 
 // DevelopmentVersion is the public capability target of this source tree.
-const DevelopmentVersion = "0.6.1"
+const DevelopmentVersion = "0.9.0"
 
 const Repository = "alfredxw/denova"

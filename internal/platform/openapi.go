@@ -36,10 +36,12 @@ func OpenAPI() map[string]any {
 		"AgentSession": AgentSession{}, "EnsureSession": EnsureAgentSession{},
 		"RunRef": RunRef{}, "RunResult": RunResult{}, "RunInput": agentRunInput{},
 		"File": FileSnapshot{}, "FileMutation": ContentDocument{}, "ToolResult": ToolResult{},
+		"ProjectManuscript": ProjectManuscript{},
 		"ConfigurationForm": ConfigurationForm{}, "ConfigurationDocument": ConfigurationDocument{},
 		"ConfigurationInput": ConfigurationInput{}, "StoryInstanceInput": createStoryInput{},
 		"StoryInstance": Instance{}, "AssetRef": AssetRef{}, "LibraryItem": LibraryItem{},
 		"LibraryPage": LibraryPage{}, "LibraryWrite": LibraryWrite{}, "LibraryCategory": LibraryCategory{}, "ContentSource": ContentSource{},
+		"LibraryCreateBatch": libraryCreateBatch{}, "LibraryBatchResult": LibraryBatchResult{},
 		"ImageRequest": ImageRequest{}, "GeneratedImage": GeneratedImage{}, "ImageResult": ImageResult{},
 		"StoryStateField": StoryStateField{}, "StoryStateTemplate": StoryStateTemplate{},
 		"StoryStateSchema": StoryStateSchema{}, "StoryStateChange": StoryStateChange{},
@@ -115,7 +117,10 @@ func OpenAPI() map[string]any {
 	add("get", "/library/categories", "Read valid category IDs and names for the bound Project; only character has dedicated behavior", nil, array(ref("LibraryCategory")), "200", nil)
 	add("get", "/library/items/{id}", "Read one library item including its full content", nil, ref("LibraryItem"), "200", nil)
 	add("post", "/library/items", "Save an explicitly adopted item through the native library; requires library.write", ref("LibraryWrite"), ref("LibraryItem"), "200", nil)
+	add("post", "/library/items/batch", "Create 1–100 native library items atomically; requires library.write", ref("LibraryCreateBatch"), ref("LibraryBatchResult"), "200", nil)
+	paths["/library/items/batch"].(map[string]any)["post"].(map[string]any)["description"] = "Create only. Each stable ID must occur once. A matching existing item is reused. If any ID or name conflicts, nothing is created. No image or baseRevision fields are accepted. Only IDs from the request are returned."
 	paths["/library/items"].(map[string]any)["post"].(map[string]any)["description"] = "Create uses an exact stable native ID (letters, digits, hyphen or underscore); identical input is replayed. Updating requires baseRevision from updatedAt. Existing content is backed up before native revision-checked replacement. Image binding is preserved, never replaced by this route. Project identity comes only from the runtime credential."
+	add("get", "/project-content/manuscript", "Read the bound Book's chapter structure and ordered project-relative prose paths; requires project.content.read and a declared chapters directory", nil, ref("ProjectManuscript"), "200", nil)
 	add("get", "/project-content/file", "Read bounded text in a declared Project content directory; requires project.content.read", nil, ref("File"), "200", []string{"path"})
 	add("put", "/project-content/file", "Save text using compare-and-swap; requires project.content.write", ref("FileMutation"), object(map[string]any{"revision": str}, "revision"), "200", nil)
 	add("post", "/project-content/adopt", "Copy authorized raster bytes into a new Project file without replacement", object(map[string]any{"path": str, "asset": ref("AssetRef")}, "path", "asset"), ref("GeneratedImage"), "200", nil)

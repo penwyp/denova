@@ -3,16 +3,16 @@
   "id": "penwyp.serial-studio",
   "name": { "zh-CN": "连载工坊", "en-US": "Serial Studio" },
   "description": {
-    "zh-CN": "导入整书工作区，核对原文、审订人物和伏笔，接续写作与定稿。",
-    "en-US": "Import a workspace, review source evidence, continue a scene and manage editions."
+    "zh-CN": "一次导入工作区、原生章节和资料库，核对原文、审订与续写。",
+    "en-US": "Restore a workspace, native chapters and library entries, review sources and continue writing."
   },
-  "version": "1.1.0",
+  "version": "1.2.0",
   "minHostVersion": "0.9.0",
   "apiMajor": 1,
   "distribution": { "files": ["index.html", "studio.css", "src", "locales", "client.mjs", "LICENSE"] },
   "permissions": {
-    "required": ["assets.read", "assets.write"],
-    "optional": ["agents.run", "project.content.read", "project.content.write"]
+    "required": ["assets.read", "assets.write", "project.content.read", "project.content.write", "library.read", "library.write"],
+    "optional": ["agents.run"]
   },
   "projectContent": ["chapters"],
   "contributes": {

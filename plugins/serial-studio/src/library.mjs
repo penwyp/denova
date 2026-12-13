@@ -1,7 +1,9 @@
 import { bundleStore, validateBundle } from './bundle.mjs'
 import { captureStudio, checkStudio, restoreStudio, seedStudio } from './snapshot.mjs'
-import { feedbackFor, combineReviews } from './feedback.mjs'
+import { captureNative } from './native-copy.mjs'
+import { feedbackFor, combineReviews, retainReviews } from './feedback.mjs'
 import { catalog } from './catalog.mjs'
+import { nativeView } from './native-view.mjs'
 import { fail } from './workspace.mjs'
 
 // Only explicit imports and exports cross the file boundary. A project keeps
@@ -9,11 +11,13 @@ import { fail } from './workspace.mjs'
 export function library(api, {pending, refresh, write}) {
   const {client, $, on, t, notify, confirm, download} = api
   const store = bundleStore(client)
+  const native = nativeView(api,requireSaved)
   const view = catalog({...api, write, save: reviews => store.saveReviews(reviews)})
   let active
 
   function attach(data) {
     active = data
+    native.attach(data)
     $('bundleRoll').hidden = !store.canRollback
     if (data) view.attach(data)
   }
@@ -44,9 +48,12 @@ export function library(api, {pending, refresh, write}) {
     const snapshot = incoming.studio ?? await seedStudio(incoming.plan)
     await checkStudio(client,snapshot)
     if (active && active.sourceHash !== incoming.sourceHash) fail('differentBook')
+    incoming.reviews = retainReviews(active,incoming)
     const stats = [incoming.title, incoming.sections.length + ' ' + t('sectionUnit'),
       incoming.cards.length + ' ' + t('cardUnit'), incoming.sourceHash.slice(0,12)].join('  ·  ')
-    if (!await confirm(t('bundleImport'), [stats, t(active ? 'replaceLib' : 'beginLib')].join('\n'))) return
+    const plan = await native.prepare(incoming)
+    const details = [stats,t(active ? 'replaceLib' : 'beginLib'),native.preview(plan)]
+    if (!await confirm(t('bundleImport'),details.join('\n'))) { notify(''); return }
 
     // Stage and verify the complete source before creating any author records.
     // Author documents are create-only. An interrupted transfer can be retried
@@ -61,7 +68,8 @@ export function library(api, {pending, refresh, write}) {
       if (error.code === 'DOCUMENT_CONFLICT') throw error
       fail('incompleteRestore')
     }
-    notify(t('imported'))
+    if (plan) await native.apply(plan)
+    else notify(t('imported'))
   },'change')
   on('bundleRoll',async () => {
     requireSaved()
@@ -69,19 +77,30 @@ export function library(api, {pending, refresh, write}) {
     attach(await store.rollback())
     notify(t('rolledBack'))
   })
-  on('bundleExport',async () => {
+  async function exportWorkspace(includeNative) {
     requireSaved()
-    const studio = await captureStudio(client)
-    const saved = {...active,studio}
+    if (includeNative && !await confirm(t('nativeExport'),t('nativeExportHint'))) return
+    const saved = {...active,studio:await captureStudio(client)}
+    // A previous snapshot is a restore point. Never silently re-export it as current.
+    delete saved.nativeCopy
+    if (includeNative) {
+      saved.nativeCopy = await captureNative(client,active,(n,total) =>
+        notify(t('nativeReading') + '  ' + n + ' / ' + total))
+    }
     const json = JSON.stringify(saved)
     if (new TextEncoder().encode(json).length > 64*1024*1024) fail('bundleSize')
-    download('serial-workspace.json',json)
-  })
+    download(includeNative ? 'workspace.json' : 'serial-workspace.json',json)
+  }
+  on('bundleExport',() => exportWorkspace(false))
+  on('nativeExport',() => exportWorkspace(true))
   on('feedback',async () => {
     if (pending.has('review')) fail('saveChanges')
     const packet = await feedbackFor(active)
     if (!packet.entries.length) fail('noFeedback')
     download('review-notes.json',JSON.stringify(packet,null,2))
   })
-  return { async init() { attach(await store.load()) }, render:view.render }
+  return {
+    async init() { await native.init(); attach(await store.load()) },
+    render() { native.render(); view.render() },
+  }
 }
