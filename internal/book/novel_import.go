@@ -229,7 +229,7 @@ func parseNovelImport(filename string, data []byte, opts NovelImportOptions) (pa
 	}
 	for i := range chapters {
 		if ext == ".txt" {
-			chapters[i].Content = formatPlainTextChapterForMarkdown(chapters[i].Content)
+			chapters[i].Content = FormatPlainTextChapterForMarkdown(strings.TrimSpace(chapters[i].Content))
 		}
 	}
 	chapters, structure, containers := reshapeNovelChapters(chapters, opts.Structure, language)
@@ -300,8 +300,10 @@ func normalizeNovelText(text string) string {
 	return strings.TrimSpace(text)
 }
 
-func formatPlainTextChapterForMarkdown(content string) string {
-	lines := strings.Split(strings.TrimSpace(content), "\n")
+// FormatPlainTextChapterForMarkdown converts one LF-normalized plain text
+// chapter to the same paragraphs and escapes used by native novel import.
+func FormatPlainTextChapterForMarkdown(content string) string {
+	lines := strings.Split(content, "\n")
 	paragraphs := make([]string, 0, len(lines))
 	for _, line := range lines {
 		line = normalizePlainTextLineForMarkdown(line)

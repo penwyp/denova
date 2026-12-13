@@ -36,6 +36,7 @@ docs/tests/*
 !docs/tests/large-change-regression-checklist.md
 !docs/automation-project-agent.md
 !docs/plugin-developer-guide.md
+!docs/book-package.md
 !docs/game-developer-guide.md
 !docs/plugin-platform-api.md
 !docs/extension-development.md

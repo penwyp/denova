@@ -499,6 +499,7 @@ async function start() {
   await appearance()
   permissions = (await client.request('/capabilities')).capabilities
   await Promise.all([refreshSaved(),shelf.init()])
+  if (!$('libDesk').hidden) page('Library')
   notify(t('ready'))
   window.addEventListener('denova:appearance', async () => {
     const previous = document.documentElement.lang

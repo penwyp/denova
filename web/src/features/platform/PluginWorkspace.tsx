@@ -24,6 +24,13 @@ export interface PluginActionSelection {
 interface OpenPanel { key: string; title: LocalizedText; projectName: string; runtime: RuntimeSnapshot }
 const PluginWorkspaceContext = createContext<((target: PluginLauncherTarget) => void) | null>(null)
 
+// Product shortcuts use the same panel ownership and reuse rules as the launcher.
+const PluginActionContext = createContext<((selection: PluginActionSelection) => Promise<void>) | null>(null)
+
+export function usePluginAction() {
+  return useContext(PluginActionContext)
+}
+
 export function usePluginLauncher() {
   return useContext(PluginWorkspaceContext)
 }
@@ -84,12 +91,12 @@ export function PluginWorkspaceProvider({ children }: { children: ReactNode }) {
     if (!remaining.length) setVisible(false)
   }
   return <PluginWorkspaceContext.Provider value={openLauncher}>
-    {children}
+    <PluginActionContext.Provider value={openAction}>{children}</PluginActionContext.Provider>
     {launcher && <Suspense fallback={null}><PluginLauncher target={launcher} onClose={() => setLauncher(null)} onSelect={openAction} /></Suspense>}
     {command && <Suspense fallback={null}><PluginCommandDialog selection={command} onClose={() => setCommand(null)} /></Suspense>}
     {panels.length > 0 && <>
       {!visible && <Button className="fixed right-3 bottom-3 z-40 max-w-[calc(100vw-1.5rem)] shadow-md" variant="outline" onClick={() => setVisible(true)}><PanelsTopLeft />{t('platform.plugins.openPanels', { count: panels.length })}</Button>}
-      <section role="region" aria-label={t('platform.plugins.workspace')} className={visible ? 'fixed inset-2 z-40 flex min-h-0 min-w-0 flex-col overflow-hidden rounded-lg border bg-background shadow-xl sm:inset-6' : 'hidden'}>
+      <section role="region" data-plugin-workspace-active={visible || undefined} aria-label={t('platform.plugins.workspace')} className={visible ? 'fixed inset-2 z-40 flex min-h-0 min-w-0 flex-col overflow-hidden rounded-lg border bg-background shadow-xl sm:inset-6' : 'hidden'}>
         <header className="flex min-w-0 items-center gap-2 border-b px-2 py-1">
           <div role="tablist" aria-label={t('platform.plugins.panels')} className="flex min-w-0 flex-1 gap-1 overflow-x-auto">
             {panels.map(panel => <Button key={panel.key} role="tab" aria-selected={active === panel.key} variant={active === panel.key ? 'secondary' : 'ghost'} className="max-w-[min(70vw,24rem)] shrink-0" title={`${localized(panel.title, i18n.language)} · ${panel.projectName}`} onClick={() => setActive(panel.key)}><span className="truncate">{localized(panel.title, i18n.language)}</span></Button>)}

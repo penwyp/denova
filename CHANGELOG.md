@@ -16,12 +16,12 @@ Denova records major user-visible features, important compatibility or data chan
 
 #### 中文
 
-- 新增可选的[连载工坊插件](plugins/serial-studio/README.md)，支持一次还原工坊工作区、原生章节和资料库，导出原生编辑，按卷抽样、核对证据、合并审核意见、跨章续写和预览定稿。
+- 书籍管理新增[整书导入](docs/book-package.md)，可一次恢复卷章、人物、设定、参考资料与连载工坊，支持版本检查、保留本地修改、导入副本和 MCP 自动化。工坊支持证据核对、审核、跨章续写和定稿预览。
 - 新增聊天会话分支功能：支持在通用聊天与写作 Agent 中从任意已完成的回复一键创建独立新会话分支，继承截至该回复的对话历史、模型上下文与关联附件/工具产物，并与原会话完全隔离。
 
 #### English
 
-- Adds the optional [Serial Studio plugin](plugins/serial-studio/README.md) to restore native chapters, characters and settings from one workspace and export edits. It also supports review exchange, volume sampling, cross-chapter continuation, editions and reader previews.
+- [Book packages](docs/book-package.md) restore chapters, characters, worldbuilding, reference files and Serial Studio from the bookshelf or MCP. Check versions, keep local edits or import a separate copy. Studio supports evidence review, continuation and edition previews.
 - Adds conversation branching in AgentChat and Writing Agent: create an independent branched conversation from any completed assistant reply, inheriting history, model context, and referenced attachments/tool artifacts up to that reply while keeping both threads isolated.
 
 ## [v0.9.0] - 2026-12-07

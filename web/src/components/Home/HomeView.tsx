@@ -13,6 +13,7 @@ import { ConfirmDialog } from '@/components/common/ConfirmDialog'
 import { EmptyState } from '@/components/common/EmptyState'
 import { TooltipIconButton } from '@/components/common/tooltip-icon-button'
 import { FeaturePageShell } from '@/components/layout/feature-page-shell'
+import { BookPackageImport } from './BookPackageImport'
 import { NovelImportDialog } from './NovelImportDialog'
 import {
   removeBook,
@@ -49,6 +50,8 @@ interface HomeViewProps {
   onOpenCharacterCardImport?: () => void
   /** Returns to the creation workspace after the imported book is opened. */
   onBookImported?: () => void
+  visible: boolean
+  onOpenBookRoute: (mode: 'ide' | 'lore') => void
 }
 
 const ghostButtonCls = 'nova-nav-item border border-transparent bg-transparent text-[var(--nova-text-muted)] hover:bg-[var(--nova-hover)] hover:text-[var(--nova-text)]'
@@ -57,7 +60,7 @@ const iconButtonCls = 'nova-nav-item text-[var(--nova-text-faint)] hover:bg-[var
 type BookDialogState = { mode: 'create'; book: null } | { mode: 'edit'; book: BookRecord }
 
 /** 书籍管理视图：集中展示、创建、打开和编辑 Nova 数据目录中的书籍。 */
-export function HomeView({ workspace, novaDir, books, bookSortMode, onSwitch, onBeforeSwitch, onBooksChange, onOpenCharacterCardImport, onBookImported }: HomeViewProps) {
+export function HomeView({ workspace, novaDir, books, bookSortMode, onSwitch, onBeforeSwitch, onBooksChange, onOpenCharacterCardImport, onBookImported, visible, onOpenBookRoute }: HomeViewProps) {
   const { t } = useTranslation()
   const [showNovelImport, setShowNovelImport] = useState(false)
   const [structureBook, setStructureBook] = useState<BookRecord | null>(null)
@@ -188,6 +191,8 @@ export function HomeView({ workspace, novaDir, books, bookSortMode, onSwitch, on
   return (
     <FeaturePageShell
       icon={LibraryBig}
+      topbarClassName="flex-wrap [&>[data-slot=feature-page-actions]]:max-w-full [&>[data-slot=feature-page-actions]]:flex-wrap"
+      actions={<BookPackageImport workspace={workspace} activeProjectId={visible ? currentBook?.project_id : undefined} onOpenBookRoute={onOpenBookRoute} />}
       title={t('home.title')}
       subtitle={t('home.bookCount', { count: books.length })}
       className="nova-sidebar min-w-0 text-[var(--nova-text)]"

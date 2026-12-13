@@ -112,6 +112,7 @@ type App struct {
 	projectFiles       *projectfilesapp.Service
 	servicesOnce       sync.Once
 	platform           *platform.Manager
+	bookImportMu       sync.Mutex
 
 	mu sync.RWMutex
 	// Keep concurrent manual selections ordered across their conversation and

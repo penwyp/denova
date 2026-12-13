@@ -821,6 +821,11 @@ html[data-nova-motion="off"] .shimmer {
   width: var(--nova-activity-bar-drag-width, var(--sidebar-width-icon));
 }
 
+/* Keep onboarding progress while a plugin covers its workbench anchors. */
+#root:has([data-plugin-workspace-active]) [data-onboarding-overlay] {
+  display: none;
+}
+
 /* The activity bar participates in layout, so its edge also positions the workspace. */
 [data-slot="sidebar"]:has(> .nova-activity-bar) > [data-slot="sidebar-gap"] {
   display: none;

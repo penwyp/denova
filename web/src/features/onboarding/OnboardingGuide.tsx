@@ -253,6 +253,7 @@ export function OnboardingGuide({
       {anchorRect && (
         <div
           aria-hidden="true"
+          data-onboarding-overlay=""
           className="pointer-events-none fixed z-50 rounded-[calc(var(--nova-radius)+4px)] border border-[var(--nova-accent)] bg-[var(--nova-accent)]/10 shadow-[0_0_0_9999px_rgba(0,0,0,0.18)]"
           style={{
             top: anchorRect.top - 6,
@@ -266,6 +267,7 @@ export function OnboardingGuide({
         role="dialog"
         aria-live="polite"
         aria-label={t('onboarding.title')}
+        data-onboarding-overlay=""
         className={`fixed z-50 w-[min(360px,calc(100vw-1.5rem))] rounded-[var(--nova-radius)] border border-[var(--nova-border)] bg-[var(--nova-surface)]/95 p-3 text-xs text-[var(--nova-text)] shadow-[var(--nova-shadow)] backdrop-blur-xl ${
           bottomSheet ? 'bottom-3 left-1/2 -translate-x-1/2' : ''
         }`}

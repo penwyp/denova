@@ -877,7 +877,7 @@ export function ModeRouter(props: ModeRouterProps) {
         isMounted={routeHost.isMounted}
         loadingLabel={t('router.loading')}
         home={{ workspace, novaDir, books, bookSortMode, onSwitch: onSwitchBook,
-          onBeforeSwitch: flushBeforeWorkspaceSwitch, onBooksChange, onOpenCharacterCardImport, onBookImported: () => onSetMode(lastCreationRoute) }}
+          onBeforeSwitch: flushBeforeWorkspaceSwitch, onBooksChange, onOpenCharacterCardImport, visible: presentedMainRoute === 'books', onOpenBookRoute: onSetMode, onBookImported: () => onSetMode(lastCreationRoute) }}
         automations={{ projectId, workspace, onOpenAgentChat: openAgentChatRoute }}
         resourceTarget={resourceTarget}
         toolNavigationIntent={toolNavigationIntent}
