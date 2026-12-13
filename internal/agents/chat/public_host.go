@@ -11,7 +11,7 @@ import (
 	agentmiddleware "github.com/alfredxw/denova/agent/engine/middleware"
 )
 
-// PublicHostMiddleware installs Denova-only trace, review scope, and plan-mode
+// PublicHostMiddleware installs Denova-only trace, review scope, and read-only
 // context around the public Agent lifecycle. Interaction and artifact storage
 // are bound through their dedicated Definition capabilities; the Agent package
 // remains independent from Denova session types.
@@ -61,7 +61,10 @@ func (middleware *PublicHostMiddleware) BeforeAgent(
 		RunID: runID, SessionID: middleware.options.SessionID,
 		ReviewThreadID: middleware.options.ReviewThreadID,
 	})
-	if middleware.request.PlanMode {
+	if middleware.request.IDEContext.ContinuationRevision != "" {
+		ctx = agenttoolruntime.ContextWithToolAccessMode(ctx, agenttoolruntime.ToolAccessModeContinuation)
+		run = agenttoolruntime.FilterToolsForAccessMode(ctx, run)
+	} else if middleware.request.PlanMode {
 		ctx = agenttoolruntime.ContextWithToolAccessMode(ctx, agenttoolruntime.ToolAccessModePlanReadOnly)
 	}
 	return ctx, run, nil

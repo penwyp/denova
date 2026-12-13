@@ -22,11 +22,18 @@ func indexItemMarkdown(item Item, category, detail string) string {
 func renderIndexGuide(collection Collection) (string, error) {
 	guide := collection.IndexGuide
 	groups := resolveIndexGroups(collection)
+	visibility := collection.visibility()
 	if len(groups) == 0 && strings.TrimSpace(guide.IntroMarkdown) == "" {
+		if visibility.Disabled > 0 {
+			return "# Lore Index\n\n" + visibility.Markdown(), nil
+		}
 		return "", nil
 	}
 	var sb strings.Builder
 	sb.WriteString("# Lore Index\n\n")
+	if visibility.Disabled > 0 {
+		sb.WriteString(visibility.Markdown() + "\n\n")
+	}
 	sb.WriteString("Entry metadata is category / importance / detail. Importance indicates narrative prominence, not authority or required use. name and brief omit the body; full includes the complete body. Read missing bodies with `query_lore_items` using names and detail=full. Search with `query_lore_items` keywords; `group_names` filters by heading. Explore existing material before inventing new entities.\n\n")
 	if strings.TrimSpace(guide.IntroMarkdown) != "" {
 		sb.WriteString(guide.IntroMarkdown)

@@ -59,23 +59,20 @@ func (s *Store) Get(id string) (Item, error) {
 // invalidation. It changes when a name, summary, body, or enabled state
 // changes without exposing the full collection to metadata consumers.
 func (s *Store) Revision() (string, error) {
-	items, err := s.List()
+	collection, err := s.loadOrCreate()
 	if err != nil {
 		return "", err
 	}
-	categories, err := s.Categories()
-	if err != nil {
-		return "", err
-	}
-	guideCollection, err := s.loadOrCreate()
-	if err != nil {
-		return "", err
-	}
+	return collection.catalogRevision(collection.list(false))
+}
+
+func (collection Collection) catalogRevision(enabled []Item) (string, error) {
 	data, err := json.Marshal(struct {
 		Items      []Item
 		Categories []Category
 		Guide      IndexGuide
-	}{items, categories, guideCollection.IndexGuide})
+		Visibility LibraryVisibility
+	}{enabled, collection.Categories, collection.IndexGuide, collection.visibility()})
 	if err != nil {
 		return "", err
 	}
@@ -88,6 +85,10 @@ func (s *Store) list(includeDisabled bool) ([]Item, error) {
 	if err != nil {
 		return nil, err
 	}
+	return collection.list(includeDisabled), nil
+}
+
+func (collection Collection) list(includeDisabled bool) []Item {
 	items := make([]Item, 0, len(collection.Items))
 	for _, item := range collection.Items {
 		if !includeDisabled && !item.Enabled {
@@ -107,7 +108,7 @@ func (s *Store) list(includeDisabled bool) ([]Item, error) {
 		}
 		return items[i].Name < items[j].Name
 	})
-	return items, nil
+	return items
 }
 
 func (s *Store) Create(input ItemInput) (Item, error) {

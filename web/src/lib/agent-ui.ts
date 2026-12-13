@@ -198,7 +198,7 @@ interface AgentChatRequestBody {
     end_line: number
     content: string
   }>
-  ide_context?: { current_file?: string; open_files?: string[] }
+  ide_context?: { current_file?: string; open_files?: string[]; continuation_revision?: string }
   plan_mode?: boolean
   writing_skill?: string
   image_preset_id?: string

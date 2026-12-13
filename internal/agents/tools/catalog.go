@@ -9,6 +9,7 @@ import (
 	"denova/config"
 	"denova/internal/agents/configresource"
 	novaskills "denova/internal/agents/skills"
+	"denova/internal/app/serialstore"
 	"denova/internal/webaccess"
 	workspacefs "denova/internal/workspace/fs"
 
@@ -200,6 +201,14 @@ func ideToolsFactory(cfg *config.Config) Factory {
 				return nil, err
 			}
 			definitions = append(definitions, enabledDefinitions(settings, lore)...)
+		}
+		if settings.Allows(config.AgentToolLoreRead) && settings.Allows(config.AgentToolFilesystemRead) &&
+			cfg.Workspace != "" && cfg.ProjectStoreDir != "" && serialstore.HasEvidence(cfg.ProjectStoreDir) {
+			evidence, err := newStoryEvidenceTool(cfg.ProjectStoreDir, catalogToolResultMaxBytes(cfg))
+			if err != nil {
+				return nil, err
+			}
+			definitions = append(definitions, evidence)
 		}
 		if settings.Allows(config.AgentToolImageGeneration) {
 			images, err := newIllustrationTools(cfg)

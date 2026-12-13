@@ -38,6 +38,44 @@ def sample_package(root):
     return archive
 
 
+def check_continuation(request, origin, data, projection, private):
+    project = request.get(origin + "/api/books").json()["books"][0]["project_id"]
+    base = origin + "/api/projects/" + project
+    url = base + "/book/continuation"
+    # Inspect before opening Studio or requesting a sync: import alone must prepare the handoff.
+    status = request.get(url).json()["continuation"]
+    assert status and status["status"] == "ready"
+    assert "prompt" not in status and "revision" not in status
+    assert status["cards"] == len(data["cards"])
+    assert status["stored"] == len(projection["items"])
+    assert status["enabled"] == sum(entry["item"]["enabled"] for entry in projection["items"])
+    summary = request.get(base + "/book/summary").json()["summary"]
+    assert status["chapters"] == len(projection["chapters"]) == len(summary["chapters"])
+    cursor = next(ch for ch in summary["chapters"] if ch["path"] == status["path"])
+    if not private:  # A private package may end with a heading-only placeholder.
+        assert cursor == summary["chapters"][-1]
+    assert status["chapter"] == cursor["display_title"]
+    index = cursor["index"]
+    assert status["next"] == (index + 1 if summary["structure"] != "sections" and 0 < index < 99999 else 0)
+    required = {"setting/outline.md", "setting/progress.md", "setting/character-states.md",
+                "setting/continuation-decisions.md", "references/continuation.md"}
+    assert required.issubset(status["documents"])
+    for path in required:
+        response = request.get(base + "/files/file", params={"path": path})
+        assert response.ok and response.json()["content"].strip(), f"Missing handoff document: {path}"
+
+    def replay():
+        response = request.post(url, headers={"Origin": origin}, data={})
+        assert response.ok, f"Continuation sync failed (HTTP {response.status})"
+        result = response.json()["continuation"]
+        revision = result.pop("revision")
+        assert revision and result.pop("prompt").strip() and result == status
+        return revision
+
+    assert replay() == replay(), "Replaying an unchanged handoff changed its revision"
+    print("Verified native continuation, handoff documents and idempotent replay", flush=True)
+
+
 def check_native(request, origin, data, manifest, projection, private):
     books = request.get(origin + "/api/books").json()["books"]
     assert len(books) == 1
@@ -102,6 +140,7 @@ def exercise(page, origin, archive, args):
         expect(dialog.get_by_role("button", name=action, exact=True)).to_be_enabled()
     capture("imported")
     print("Verified single file selection and native import receipt", expected, flush=True)
+    check_continuation(page.request, origin, data, projection, bool(args.zip))
     dialog.get_by_role("button", name="打开连载工坊", exact=True).click()
     panel = page.frame_locator('iframe[title="插件界面"]')
     expect(panel.locator("#notice")).to_have_text("已连接当前项目", timeout=TRANSFER_MS)

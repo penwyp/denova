@@ -2,9 +2,13 @@ package toolruntime
 
 import (
 	"context"
+	"encoding/json/v2"
 	"fmt"
+	"path"
+	"strings"
 
 	"denova/config"
+	"denova/internal/portablepath"
 
 	agentmiddleware "github.com/alfredxw/denova/agent/engine/middleware"
 	agenttool "github.com/alfredxw/denova/agent/tool"
@@ -18,6 +22,7 @@ type ToolAccessMode string
 const (
 	ToolAccessModeDefault      ToolAccessMode = ""
 	ToolAccessModePlanReadOnly ToolAccessMode = "plan_read_only"
+	ToolAccessModeContinuation ToolAccessMode = "continuation_read_only"
 )
 
 type toolAccessModeContextKey struct{}
@@ -49,29 +54,48 @@ func (m *OrchestratorMiddleware) BeforeAgent(
 	ctx context.Context,
 	run *agentmiddleware.RunContext,
 ) (context.Context, *agentmiddleware.RunContext, error) {
-	if run == nil {
-		return ctx, run, nil
-	}
+	return ctx, FilterToolsForAccessMode(ctx, run), nil
+}
+
+// FilterToolsForAccessMode also lets a late host middleware narrow the
+// provider-visible definitions after the orchestrator has already run.
+func FilterToolsForAccessMode(ctx context.Context, run *agentmiddleware.RunContext) *agentmiddleware.RunContext {
 	mode := toolAccessModeFromContext(ctx)
-	if mode == ToolAccessModeDefault {
-		return ctx, run, nil
+	if run == nil || mode == ToolAccessModeDefault {
+		return run
 	}
 
 	filtered := make([]agenttool.ToolDefinition, 0, len(run.Tools))
 	for _, definition := range run.Tools {
-		if toolAllowedByAccessMode(mode, definition.Descriptor) {
-			filtered = append(filtered, definition)
+		if !toolAllowedByAccessMode(mode, definition.Descriptor) {
+			continue
 		}
+		if mode == ToolAccessModeContinuation && definition.Descriptor.Capability == config.AgentToolFilesystemRead {
+			// An unrestricted recursive search could expose disabled Lore.
+			if definition.Tool == nil {
+				continue
+			}
+			info, err := definition.Tool.Info(ctx)
+			if err != nil || info == nil || info.Name != "read" {
+				continue
+			}
+		}
+		filtered = append(filtered, definition)
 	}
 	next := *run
 	next.Tools = filtered
-	return ctx, &next, nil
+	return &next
 }
 
 func toolAllowedByAccessMode(mode ToolAccessMode, descriptor agenttool.ToolDescriptor) bool {
 	switch mode {
 	case ToolAccessModeDefault:
 		return true
+	case ToolAccessModeContinuation:
+		// This turn may inspect the book, never invoke unrelated providers,
+		// schedule delegated work or change planning/session state.
+		return descriptor.MutationScope == agenttool.ToolMutationNone &&
+			(descriptor.Capability == config.AgentToolFilesystemRead || descriptor.Capability == config.AgentToolLoreRead)
 	case ToolAccessModePlanReadOnly:
 		if descriptor.MutationScope == agenttool.ToolMutationNone {
 			return true
@@ -102,4 +126,31 @@ func toolAccessModeBlockedMessage(mode ToolAccessMode, name string, descriptor a
 		"[tool error] Plan Mode is read-only and blocked tool %q (capability %q, mutation scope %s). Approve the plan or switch to Chat Mode before using it.",
 		name, descriptor.Capability, descriptor.MutationScope,
 	)
+}
+
+// Only portable book text is needed to verify a handoff. Avoid backing JSON,
+// arbitrary local paths and URI adapters even if another turn enabled them.
+func continuationReadAllowed(root, name, arguments string) bool {
+	if name != "read" || root == "" {
+		return false
+	}
+	var request struct {
+		Path string `json:"path,case:ignore"`
+	}
+	if json.Unmarshal([]byte(arguments), &request) != nil {
+		return false
+	}
+	p := strings.TrimPrefix(strings.TrimSpace(request.Path), "./")
+	if portablepath.CheckPath(root, p) != nil {
+		return false
+	}
+	dir, _, _ := strings.Cut(p, "/")
+	switch dir {
+	case "chapters", "references", "setting":
+		switch strings.ToLower(path.Ext(p)) {
+		case ".md", ".txt", ".csv", ".tsv":
+			return !strings.HasPrefix(strings.ToLower(p), "setting/lore/")
+		}
+	}
+	return p == "ideas.md" || p == "CREATOR.md"
 }

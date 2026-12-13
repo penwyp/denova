@@ -72,6 +72,8 @@ func (s *Server) registerRoutes(h *hertzserver.Hertz) {
 		projects.PUT("/book/chapters/renumber", apiHandlers.HandleBookChapterRenumber)
 		projects.GET("/book/tree", apiHandlers.HandleProjectBookTree)
 		projects.GET("/book/summary", apiHandlers.HandleProjectBookSummary)
+		projects.GET("/book/continuation", localHostEffectMiddleware, apiHandlers.HandleBookContinuation)
+		projects.POST("/book/continuation", localHostEffectMiddleware, apiHandlers.HandleBookContinuation)
 		projects.GET("/book/import-receipt", localHostEffectMiddleware, apiHandlers.HandleBookImportReceipt)
 		projects.GET("/book/export", apiHandlers.HandleProjectBookExport)
 		projects.PATCH("/book/chapter-status", apiHandlers.HandleProjectBookChapterStatus)

@@ -313,6 +313,9 @@ func (a *App) commitBookPackage(ctx context.Context, p *importBookPlan, target p
 	if err := p.saveReceipt(ctx, target); err != nil {
 		return p.failure(ctx, "receipt", err)
 	}
+	if _, err := a.syncContinuation(ctx, target, ""); err != nil {
+		return p.failure(ctx, "continuation", err)
+	}
 	p.Workspace = target.ContentRoot
 	slog.InfoContext(ctx, "book_package_restored", "project", p.ProjectID, "action", p.Action, "plugin", p.Plugin.Action, "created", p.Counts.Add, "kept", p.Counts.Keep)
 	return p.problem("done", "")

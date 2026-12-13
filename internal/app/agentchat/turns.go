@@ -211,6 +211,19 @@ func (service *Service) AcceptTurn(ctx context.Context, input TurnRequest) (*Acc
 		return nil, err
 	}
 	request := input.ChatRequest
+	// Automation and restricted callers cannot turn a workspace revision into
+	// an implicit reference before their policy is applied.
+	if request.IDEContext.ContinuationRevision != "" {
+		if input.Policy.Origin != "" {
+			return nil, conversationconfig.ErrRuntimeCapabilityUnsupported
+		}
+		for _, capability := range input.Policy.DisabledCapabilities {
+			switch strings.TrimSpace(capability) {
+			case config.AgentToolFilesystemRead, config.AgentToolLoreRead:
+				return nil, conversationconfig.ErrRuntimeCapabilityUnsupported
+			}
+		}
+	}
 	request.CommandID = strings.TrimSpace(request.CommandID)
 	if request.CommandID == "" {
 		return nil, apptask.ErrCommandIDRequired
@@ -462,6 +475,10 @@ func startOptions(
 // SubmitCommand targets one exact Project conversation. A command from
 // another tab cannot steer, queue into, or abort this binding.
 func (service *Service) SubmitCommand(ctx context.Context, binding Binding, command agentruntime.Command) (agentrun.CommandReceipt, error) {
+	// Steering an existing turn cannot replace its tool authority.
+	if command.Input.IDEContext.ContinuationRevision != "" {
+		return agentrun.CommandReceipt{}, agentruntime.ErrOperationActive
+	}
 	var err error
 	binding, err = service.ResolveBinding(binding)
 	if err != nil {

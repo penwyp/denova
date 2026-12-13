@@ -372,6 +372,8 @@ export interface SessionSummary {
 }
 
 export interface IDEContext {
+  /** Bound to the single continuation request that prepared this snapshot. */
+  continuationRevision?: string
   currentFile?: string
   openFiles?: string[]
 }

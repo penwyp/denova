@@ -4,6 +4,7 @@ package serialstore
 
 import (
 	"bytes"
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	oldjson "encoding/json"
@@ -85,18 +86,23 @@ type workspace struct {
 }
 
 type card struct {
-	ID    string       `json:"id"`
-	Kind  string       `json:"kind"`
-	Title string       `json:"title"`
-	Body  *string      `json:"body"`
-	Tags  rows[string] `json:"tags"`
-	Refs  rows[struct {
-		Section string `json:"s"`
-		Line    int    `json:"l"`
-	}] `json:"refs"`
+	ID    string            `json:"id"`
+	Kind  string            `json:"kind"`
+	Title string            `json:"title"`
+	Body  *string           `json:"body"`
+	Tags  rows[string]      `json:"tags"`
+	Refs  rows[EvidenceRef] `json:"refs"`
 }
 
-func decodeBook(data []byte) (*workspace, error) {
+func lineCount(text string) int {
+	n := strings.Count(text, "\r") + strings.Count(text, "\n") - strings.Count(text, "\r\n")
+	if !strings.HasSuffix(text, "\n") && !strings.HasSuffix(text, "\r") {
+		n++
+	}
+	return n
+}
+
+func decodeBook(ctx context.Context, data []byte, collect func(card)) (*workspace, error) {
 	var w workspace
 	if json.Unmarshal(data, &w) != nil || w.Format != "serial-studio/workspace" || w.Version != 1 ||
 		strings.TrimSpace(w.Title) == "" || w.Author == nil || w.Plan == nil || len(w.Sections) == 0 || w.Cards == nil {
@@ -113,13 +119,10 @@ func decodeBook(data []byte) (*workspace, error) {
 			return nil, ErrInvalid
 		}
 		hash.Write([]byte(text))
-		next += strings.Count(text, "\r") + strings.Count(text, "\n") - strings.Count(text, "\r\n")
-		if !strings.HasSuffix(text, "\n") && !strings.HasSuffix(text, "\r") {
-			if i != len(w.Sections)-1 {
-				return nil, ErrInvalid
-			}
-			next++
+		if i != len(w.Sections)-1 && !strings.HasSuffix(text, "\n") && !strings.HasSuffix(text, "\r") {
+			return nil, ErrInvalid
 		}
+		next += lineCount(text)
 		spans[section.ID] = span{section.Start, next}
 	}
 	if hex.EncodeToString(hash.Sum(nil)) != w.SourceHash {
@@ -127,6 +130,9 @@ func decodeBook(data []byte) (*workspace, error) {
 	}
 	w.byID = make(fields, len(w.Cards))
 	for _, raw := range w.Cards {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
 		var c card
 		if json.Unmarshal(raw, &c) != nil || !validID(c.ID) || w.byID[c.ID] != nil || strings.TrimSpace(c.Kind) == "" ||
 			strings.TrimSpace(c.Title) == "" || c.Body == nil || c.Tags == nil || c.Refs == nil {
@@ -139,6 +145,9 @@ func decodeBook(data []byte) (*workspace, error) {
 			}
 		}
 		w.byID[c.ID] = raw
+		if collect != nil {
+			collect(c)
+		}
 	}
 	return &w, nil
 }
@@ -189,7 +198,7 @@ func splitWorkspace(data []byte) ([]byte, fields, *workspace, error) {
 	if err != nil {
 		return nil, nil, nil, ErrInvalid
 	}
-	w, err := decodeBook(encoded)
+	w, err := decodeBook(context.Background(), encoded, nil)
 	if err != nil {
 		return nil, nil, nil, err
 	}

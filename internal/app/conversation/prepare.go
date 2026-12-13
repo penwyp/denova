@@ -10,10 +10,12 @@ import (
 	"denova/config"
 	agentchat "denova/internal/agents/chat"
 	agentconversation "denova/internal/agents/conversation"
+	"denova/internal/agents/conversationconfig"
 	"denova/internal/agents/prompts"
 	agentrun "denova/internal/agents/run"
 	novaskills "denova/internal/agents/skills"
 	appagentruntime "denova/internal/app/agentruntime"
+	"denova/internal/app/continuation"
 	interactiveapp "denova/internal/app/interactive"
 	reviewapp "denova/internal/app/review"
 	appsettings "denova/internal/app/settings"
@@ -24,6 +26,16 @@ import (
 )
 
 func Prepare(ctx context.Context, runtime Runtime, request agentchat.ChatRequest) (Runtime, agentchat.ChatRequest, error) {
+	// A durable retry carries only a revision. Never reuse a previously
+	// materialized excerpt, even when preparing the same request twice.
+	request.ContinuationEvidence = ""
+	if revision := request.IDEContext.ContinuationRevision; revision != "" {
+		if runtime.ProjectType != projectdomain.TypeBook || runtime.AgentKind != config.AgentKindIDE ||
+			request.PageContext != nil || request.ResumeInterruptionID != "" || len(request.CommentIDs) != 0 ||
+			request.PlanMode || strings.TrimSpace(revision) != revision || len(revision) > 256 {
+			return Runtime{}, request, fmt.Errorf("invalid writing handoff context")
+		}
+	}
 	if page := request.PageContext; page != nil {
 		if page.PluginID == "" || page.PageID == "" || len(page.Data) > 32<<10 || !json.Valid(page.Data) || runtime.PageInstructions == nil {
 			return Runtime{}, request, fmt.Errorf("invalid plugin page context")
@@ -100,6 +112,9 @@ func prepareWriting(ctx context.Context, runtime Runtime, request agentchat.Chat
 		}
 		runtime.IDETeller = appagentruntime.WritingTeller(teller, request.StyleRules)
 	} else {
+		if request.IDEContext.ContinuationRevision != "" {
+			return Runtime{}, request, fmt.Errorf("load writing handoff permissions: %w", err)
+		}
 		slog.ErrorContext(ctx, fmt.Sprintf("[agent-task] load layered settings failed workspace=%s err=%v", runtime.Workspace, err))
 		appsettings.ApplyLocale(&runtime.Config, request.Locale)
 	}
@@ -118,7 +133,34 @@ func prepareWriting(ctx context.Context, runtime Runtime, request agentchat.Chat
 	if _, err := agentconversation.ApplySession(runtime.Session, &runtime.Config, runtime.AgentKind); err != nil {
 		return Runtime{}, request, err
 	}
+	if revision := request.IDEContext.ContinuationRevision; revision != "" {
+		evidence, err := resolveContinuation(ctx, runtime, revision)
+		if err != nil {
+			return Runtime{}, request, err
+		}
+		request.ContinuationEvidence = evidence
+	}
 	return runtime, request, nil
+}
+
+// Only the native engine enforces Denova's per-turn read-only tool policy.
+// Evaluate permissions after applying project settings and session overrides.
+func resolveContinuation(ctx context.Context, runtime Runtime, revision string) (string, error) {
+	if engine := runtime.Config.ActiveAgentRuntime; engine != nil && engine.Kind != config.RuntimeNative {
+		return "", conversationconfig.ErrRuntimeCapabilityUnsupported
+	}
+	tools := config.ResolveAgentTools(&runtime.Config, runtime.AgentKind)
+	if !tools.Allows(config.AgentToolFilesystemRead) || !tools.Allows(config.AgentToolLoreRead) {
+		return "", fmt.Errorf("writing handoff requires filesystem and Lore read permissions: %w", conversationconfig.ErrRuntimeCapabilityUnsupported)
+	}
+	evidence, err := continuation.Turn(ctx, runtime.ProjectID, runtime.Workspace, runtime.ProjectStore, revision)
+	if err != nil {
+		return "", err
+	}
+	if strings.TrimSpace(evidence) == "" || len(evidence) > agentchat.ContinuationEvidenceMaxBytes {
+		return "", fmt.Errorf("writing handoff evidence is empty or exceeds the turn limit")
+	}
+	return evidence, nil
 }
 
 func ProjectConversation(runtime Runtime, request agentchat.ChatRequest) *agentconversation.SessionConversation {

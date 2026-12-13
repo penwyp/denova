@@ -87,6 +87,7 @@ export interface AgentChatConversationHost {
   onDeleteSession: AgentPanelProps['onDeleteSession']
   quickPromptScope?: AgentPanelProps['quickPromptScope']
   composerDraftScope?: AgentPanelProps['composerDraftScope']
+  onBeforeContinuation?: AgentPanelProps['onBeforeContinuation']
   currentChapter?: AgentPanelProps['currentChapter']
   selectedFile: AgentPanelProps['selectedFile']
   ideContext?: AgentPanelProps['ideContext']
@@ -382,6 +383,7 @@ function AgentChatConversationTabComponent({
       quickPromptScope={host?.quickPromptScope ?? quickPromptScope}
       composerDraftScope={host?.composerDraftScope}
       composerSettings={composerSettings}
+      onBeforeContinuation={host?.onBeforeContinuation}
       currentChapter={host?.currentChapter}
       selectedFile={host?.selectedFile ?? null}
       tellers={tellers}

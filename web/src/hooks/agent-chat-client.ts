@@ -18,6 +18,7 @@ import {
 import { jsonHeaders, requestJSON } from '@/lib/api-client/client'
 import { projectAPIPath } from '@/lib/api-client/project-scope'
 import type { AgentChatTransportOptions } from '@/lib/agent-ui'
+import { normalizeIDEContext } from './agent-chat-state'
 
 /**
  * API boundary consumed by one `useAgentChat` instance.
@@ -226,13 +227,5 @@ export function createProjectAgentChatClient(projectId: string, sessionId: strin
       )
       return data.removed === true
     },
-  }
-}
-
-function normalizeIDEContext(context?: IDEContext) {
-  if (!context?.currentFile && !context?.openFiles?.length) return undefined
-  return {
-    current_file: context.currentFile || undefined,
-    open_files: context.openFiles?.length ? context.openFiles : undefined,
   }
 }

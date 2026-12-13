@@ -16,12 +16,12 @@ Denova records major user-visible features, important compatibility or data chan
 
 #### 中文
 
-- 书籍管理新增[整书导入](docs/book-package.md)，可一次恢复卷章、人物、设定、参考资料与连载工坊，支持版本检查、保留本地修改、导入副本和 MCP 自动化。工坊支持证据核对、审核、跨章续写和定稿预览。
+- 书籍管理新增[整书导入](docs/book-package.md)，可一次恢复卷章、人物、设定、参考资料与连载工坊，支持版本检查、保留本地修改、导入副本和 MCP 自动化。工坊支持证据核对、审核、跨章续写和定稿预览。写作 Agent 可同步新旧书籍的交接资料，核对原文与版本差异，并在只读对话中提出续写方案。
 - 新增聊天会话分支功能：支持在通用聊天与写作 Agent 中从任意已完成的回复一键创建独立新会话分支，继承截至该回复的对话历史、模型上下文与关联附件/工具产物，并与原会话完全隔离。
 
 #### English
 
-- [Book packages](docs/book-package.md) restore chapters, characters, worldbuilding, reference files and Serial Studio from the bookshelf or MCP. Check versions, keep local edits or import a separate copy. Studio supports evidence review, continuation and edition previews.
+- [Book packages](docs/book-package.md) restore chapters, characters, worldbuilding, reference files and Serial Studio from the bookshelf or MCP. Check versions, keep local edits or import a separate copy. Studio supports evidence review, continuation and edition previews. Writing Agent can refresh handoff notes on new and existing imports, check source variants, and propose continuation routes in a read-only turn.
 - Adds conversation branching in AgentChat and Writing Agent: create an independent branched conversation from any completed assistant reply, inheriting history, model context, and referenced attachments/tool artifacts up to that reply while keeping both threads isolated.
 
 ## [v0.9.0] - 2026-12-07

@@ -694,6 +694,7 @@ export function ModeRouter(props: ModeRouterProps) {
     onReviewFeedbackSubmitted: submitActiveReviewFeedback,
     onReviewFeedbackSubmissionFailed: restoreActiveReviewFeedback,
     onOpenChangeReview: openAgentChangeReview,
+    onBeforeContinuation: flushBeforeWorkspaceSwitch,
     onWorkspaceChanged: notifyExternalStructureChange,
     activeSubAgentSession: activeTab?.kind === 'subagent'
       ? {

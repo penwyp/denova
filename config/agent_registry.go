@@ -2,6 +2,7 @@ package config
 
 import (
 	"runtime"
+	"slices"
 
 	agentschema "github.com/alfredxw/denova/agent/schema"
 	agenttool "github.com/alfredxw/denova/agent/tool"
@@ -244,7 +245,7 @@ var agentToolCapabilities = []AgentToolCapability{
 		agenttool.ToolRecoveryReconcilable, agenttool.SteeringFinishCurrent, agenttool.ToolPresentationGeneric,
 	), agenttool.ToolSourceWrite))),
 	withRuntimeResultLimit(runtimeSubAgentUnavailableCapabilityDefinition(AgentToolEventRead, "agents.tool.eventRead.title", "agents.tool.eventRead.subtitle", []string{"read"}, descriptorWithSource(readOnlyDescriptor(agenttool.ToolPresentationGeneric, agentschema.ToolResultRecoveryRead), agenttool.ToolSourceRead))),
-	capabilityDefinition(AgentToolLoreRead, "agents.tool.loreRead.title", "agents.tool.loreRead.subtitle", []string{"query_lore_items", "list_lore_materials"}, descriptorWithSource(readOnlyDescriptor(agenttool.ToolPresentationGeneric, agentschema.ToolResultRecoveryRerun), agenttool.ToolSource("denova.lore"))),
+	capabilityDefinition(AgentToolLoreRead, "agents.tool.loreRead.title", "agents.tool.loreRead.subtitle", []string{"query_lore_items", "list_lore_materials", "query_story_evidence"}, descriptorWithSource(readOnlyDescriptor(agenttool.ToolPresentationGeneric, agentschema.ToolResultRecoveryRerun), agenttool.ToolSource("denova.lore"))),
 	capabilityDefinition(AgentToolLoreWrite, "agents.tool.loreWrite.title", "agents.tool.loreWrite.subtitle", []string{"write_lore_items"}, descriptorWithSource(workspaceWriteDescriptor(agenttool.ToolRecoveryReconcilable, agenttool.ToolPresentationFile), agenttool.ToolSource("denova.lore"))),
 	capabilityDefinition(AgentToolImageGeneration, "agents.tool.imageGeneration.title", "agents.tool.imageGeneration.subtitle", []string{"generate_image"}, descriptorWithSource(workspaceWriteDescriptor(agenttool.ToolRecoveryNonIdempotent, agenttool.ToolPresentationImage), agenttool.ToolSourceImage)),
 }
@@ -333,6 +334,11 @@ func ResolveAgentToolManifestForGOOS(settings ResolvedAgentToolSettings, agentKi
 	capabilities := make([]AgentToolCapability, 0, len(definition.ToolCapabilities))
 	for _, source := range definition.ToolCapabilities {
 		if capability, found := lookupAgentToolCapability(source); found {
+			// The writing-only archive may also contain the complete original manuscript.
+			// Its tool must never broaden the scope of a Lore-only or game session.
+			if source == AgentToolLoreRead && (agentKind != AgentKindIDE || !settings.Allows(AgentToolFilesystemRead)) {
+				capability.toolNames = slices.DeleteFunc(capability.toolNames, func(name string) bool { return name == "query_story_evidence" })
+			}
 			capabilities = append(capabilities, capability)
 		}
 	}

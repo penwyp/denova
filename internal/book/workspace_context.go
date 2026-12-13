@@ -57,6 +57,16 @@ func (s *State) WorkspaceContext() WorkspaceContext {
 		dynamicFiles = append(dynamicFiles, workspaceContextPath{Purpose: "Current character continuity state", Path: "setting/" + CharacterStatesFileName})
 	}
 
+	for _, ref := range []workspaceContextPath{
+		{Purpose: "Book package overview and reference directory", Path: "references/00-Overview.md"},
+		{Purpose: "Imported edition differences, evidence and open threads (verify, not canon)", Path: "references/continuation.md"},
+		{Purpose: "Explicit author rulings only; unchecked questions remain open", Path: "setting/continuation-decisions.md"},
+	} {
+		if s.hasNonEmptyFile(ref.Path) {
+			dynamicFiles = append(dynamicFiles, ref)
+		}
+	}
+
 	stable := renderWorkspacePathIndex("Workspace Source Index", []workspaceContextPathSection{
 		{Title: "Canonical writing files", Paths: stableFiles},
 	})
@@ -70,6 +80,9 @@ func (s *State) WorkspaceContext() WorkspaceContext {
 		{Title: "Recent chapter paths", Paths: contextPaths("Chapter path", s.recentChapterPaths(workspaceContextChapterLimit))},
 	})
 
+	if s.hasNonEmptyFile("references/continuation.md") || s.hasNonEmptyFile("references/00-Overview.md") {
+		dynamic += "\n\nImported work: check current saved prose before trusting snapshots, drafts or recent file names. The writing panel can synchronize missing handoff files. If available, use query_story_evidence to check a card id or a section and absolute line. Active Lore and stored evidence have different visibility. Use references and current chapters if that tool is unavailable."
+	}
 	_, structureErr := os.Stat(filepath.Join(s.workspace, structureFile))
 	if structure, err := ReadChapterStructure(s.workspace); err == nil && (dynamic != "" || structureErr == nil) {
 		layout := "chapters/ch00001-Title.md"

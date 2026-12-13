@@ -55,7 +55,7 @@ func TestWorkspaceSaveReplayAndLocalReview(t *testing.T) {
 	if h.Previous != nil || h.Current.Reviews.Inline == "" || len(h.Current.Book.Blocks) != 1 {
 		t.Fatal("unexpected storage format")
 	}
-	b, err := restore(root, h.Current.Book)
+	b, err := restore(t.Context(), root, h.Current.Book)
 	if err != nil || !bytes.Contains(b, []byte(`"extra":{"edition":"A"}`)) || bytes.Contains(b, []byte(`"reviews"`)) {
 		t.Fatalf("book separation: %v", err)
 	}
@@ -177,11 +177,11 @@ func TestBlockBoundaries(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if b, err := restore(root, r); err != nil || string(b) != data.String() {
+	if b, err := restore(t.Context(), root, r); err != nil || string(b) != data.String() {
 		t.Fatalf("block mismatch: %v", err)
 	}
 	r.Size--
-	if _, err := restore(root, r); !errors.Is(err, ErrConflict) {
+	if _, err := restore(t.Context(), root, r); !errors.Is(err, ErrConflict) {
 		t.Fatalf("incorrect size accepted: %v", err)
 	}
 }

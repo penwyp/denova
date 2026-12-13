@@ -15,6 +15,9 @@ import (
 // model-visible turn context and its durable command metadata.
 const ReferenceFileByteLimit = 256 * 1024
 
+// ContinuationEvidenceMaxBytes bounds a complete, server-verified handoff.
+const ContinuationEvidenceMaxBytes = 24 << 10
+
 // ChatRequest 表示一次聊天请求的传输无关参数。
 type ChatRequest struct {
 	// agentrun.CommandID is the caller-owned idempotency key for a root turn. HTTP
@@ -45,6 +48,10 @@ type ChatRequest struct {
 	Locale            string                   `json:"-"`
 	InputVisibility   agentrun.InputVisibility `json:"-"`
 	AttachedFiles     []agentschema.Attachment `json:"-"`
+
+	// ContinuationEvidence is resolved from IDEContext.ContinuationRevision
+	// for this invocation only. Never retain it in transport or replay data.
+	ContinuationEvidence string `json:"-"`
 
 	// StyleRules holds the stable director style reference index injected into
 	// the system prompt. Per-turn #scene selections stay in StyleScenes and are
@@ -101,10 +108,10 @@ func CaptureChatRequestCallerInput(req ChatRequest) ChatRequest {
 		AttachmentIDs:        cloneStrings(req.AttachmentIDs),
 		References:           cloneStrings(req.References), LoreReferences: cloneStrings(req.LoreReferences),
 		StyleScenes: cloneStrings(req.StyleScenes), Selections: cloneTextSelectionRefs(req.Selections),
-		PageContext:    clonePageContext(req.PageContext),
-		IDEContext:    prompts.IDEContextRef{CurrentFile: req.IDEContext.CurrentFile, OpenFiles: cloneStrings(req.IDEContext.OpenFiles)},
-		CommentIDs:    cloneStrings(req.CommentIDs),
-		PlanMode:      req.PlanMode, WritingSkill: req.WritingSkill,
+		PageContext: clonePageContext(req.PageContext),
+		IDEContext:  cloneIDEContext(req.IDEContext),
+		CommentIDs:  cloneStrings(req.CommentIDs),
+		PlanMode:    req.PlanMode, WritingSkill: req.WritingSkill,
 		ImagePresetID: req.ImagePresetID, TellerID: req.TellerID, Locale: req.Locale,
 	}
 	return req
@@ -120,6 +127,11 @@ func CallerView(req ChatRequest) CallerInput {
 	return *CaptureChatRequestCallerInput(req).callerInput
 }
 
+func cloneIDEContext(ide prompts.IDEContextRef) prompts.IDEContextRef {
+	ide.OpenFiles = cloneStrings(ide.OpenFiles)
+	return ide
+}
+
 func cloneStrings(values []string) []string {
 	return append([]string(nil), values...)
 }
@@ -132,9 +144,9 @@ func (input CallerInput) Request() ChatRequest {
 		ResumeInterruptionID: input.ResumeInterruptionID, AttachmentIDs: cloneStrings(input.AttachmentIDs),
 		References: cloneStrings(input.References), LoreReferences: cloneStrings(input.LoreReferences),
 		StyleScenes: cloneStrings(input.StyleScenes), Selections: cloneTextSelectionRefs(input.Selections),
-		PageContext:    clonePageContext(input.PageContext),
-		IDEContext:    prompts.IDEContextRef{CurrentFile: input.IDEContext.CurrentFile, OpenFiles: cloneStrings(input.IDEContext.OpenFiles)},
-		CommentIDs:    cloneStrings(input.CommentIDs), PlanMode: input.PlanMode,
+		PageContext: clonePageContext(input.PageContext),
+		IDEContext:  cloneIDEContext(input.IDEContext),
+		CommentIDs:  cloneStrings(input.CommentIDs), PlanMode: input.PlanMode,
 		WritingSkill: input.WritingSkill, ImagePresetID: input.ImagePresetID, TellerID: input.TellerID, Locale: input.Locale,
 	}
 }

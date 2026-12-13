@@ -77,7 +77,7 @@ func newLoreTools(workspace string, allowWrite bool, options ...loreToolsOptions
 	if len(options) > 0 {
 		readPolicy = options[0].ReadPolicy
 	}
-	queryTool, err := agenttool.InferTool("query_lore_items", "Query enabled lore by exact ids or unique names, or search by groups, keywords, categories and load modes. Exact selectors cannot be combined with search filters. detail=index (default) returns briefs; detail=full returns complete bodies. Both include material_count and cover_asset_id, not media content. Empty selectors return the project category and name catalog. Follow next_offset with the same arguments to continue; missing_ids or missing_names never include later-page results. Use list_lore_materials only when actual material metadata is needed. Re-read earlier lore observations here using their retained selectors; exact body reads require detail=full.", func(ctx context.Context, input queryLoreItemsInput) (string, error) {
+	queryTool, err := agenttool.InferTool("query_lore_items", "Query enabled lore by exact ids or unique names, or search by groups, keywords, categories and load modes. Exact selectors cannot be combined with search filters. detail=index (default) returns briefs; detail=full returns complete bodies. Both include material_count and cover_asset_id, not media content. Empty selectors return the enabled catalog. library_stored includes disabled records. total counts only enabled matches. Follow next_offset with the same arguments to continue; missing_ids or missing_names never include later-page results. Use list_lore_materials only when actual material metadata is needed. Re-read earlier lore observations here using their retained selectors; exact body reads require detail=full.", func(ctx context.Context, input queryLoreItemsInput) (string, error) {
 		if workspace == "" {
 			return "", fmt.Errorf("cannot query lore because the current workspace is unavailable")
 		}
@@ -201,7 +201,10 @@ func hasLoreQuerySelectors(input queryLoreItemsInput) bool {
 func formatLoreQueryResult(result lore.QueryResult, input queryLoreItemsInput) string {
 	var sb strings.Builder
 	next, _ := json.Marshal(result.NextOffset)
-	fmt.Fprintf(&sb, "# Lore Items\n\ntotal: %d\noffset: %d\nreturned: %d\nnext_offset: %s\n\n", result.Total, input.Offset, len(result.Items), next)
+	fmt.Fprintf(&sb, "# Lore Items\n\n%s\n\ntotal: %d\noffset: %d\nreturned: %d\nnext_offset: %s\n\n", result.Visibility.Markdown(), result.Total, input.Offset, len(result.Items), next)
+	if result.Total == 0 && result.Visibility.Stored > 0 {
+		sb.WriteString("No enabled match for this query. Missing identities refer only to the enabled set.\n")
+	}
 	if len(result.Missing) > 0 {
 		field := "missing_ids"
 		if len(input.Names) > 0 {

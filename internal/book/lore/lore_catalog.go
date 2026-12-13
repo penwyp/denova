@@ -18,17 +18,16 @@ type NameCatalogOptions struct {
 // NameCatalogMarkdown returns a bounded catalog for candidate discovery.
 // Entries are added as complete lines so the result is never cut mid-entry.
 func (s *Store) NameCatalogMarkdown(options NameCatalogOptions) (string, error) {
-	items, err := s.List()
+	collection, err := s.loadOrCreate()
 	if err != nil {
 		return "", err
 	}
-	categories, err := s.Categories()
-	if err != nil {
-		return "", err
-	}
+	items := collection.list(false)
+	visibility := collection.visibility()
 	var categoryCatalog strings.Builder
+	categoryCatalog.WriteString(visibility.Markdown() + "\n\n")
 	categoryCatalog.WriteString("Category catalog (project reference data; use exact IDs):\n")
-	for _, category := range categories {
+	for _, category := range collection.Categories {
 		fmt.Fprintf(&categoryCatalog, "- %s: %s\n", category.ID, category.DisplayName())
 	}
 	categoryCatalog.WriteByte('\n')
@@ -60,7 +59,7 @@ func (s *Store) NameCatalogMarkdown(options NameCatalogOptions) (string, error) 
 	if offset > len(entries) {
 		offset = len(entries)
 	}
-	revision, err := s.Revision()
+	revision, err := collection.catalogRevision(items)
 	if err != nil {
 		return "", err
 	}
@@ -89,11 +88,11 @@ func (s *Store) NameCatalogMarkdown(options NameCatalogOptions) (string, error) 
 	}
 
 	// Very small caller-provided budgets still receive useful source metadata.
-	minimal := fmt.Sprintf("# Lore Name Catalog\nsource: %s\nrevision: %s\ntotal: %d\nshown: 0\nomitted: %d", ItemsRelativePath, revision, len(entries), len(entries)-offset)
+	minimal := fmt.Sprintf("# Lore Name Catalog\nsource: %s\nrevision: %s\nlibrary_stored: %d\ntotal: %d\nshown: 0\nomitted: %d", ItemsRelativePath, revision, visibility.Stored, len(entries), len(entries)-offset)
 	if len([]byte(minimal)) <= maxBytes {
 		return minimal, nil
 	}
-	compact := fmt.Sprintf("# Lore Name Catalog\nTotal: %d; omitted: %d. Use query_lore_items.", len(entries), len(entries)-offset)
+	compact := fmt.Sprintf("# Lore Name Catalog\nStored: %d. Enabled in scope: %d. Names omitted: %d.", visibility.Stored, len(entries), len(entries)-offset)
 	if len([]byte(compact)) <= maxBytes {
 		return compact, nil
 	}
@@ -128,7 +127,7 @@ func renderLoreNameCatalogHeader(revision string, total, offset, shown int) stri
 	fmt.Fprintf(&sb, "shown: %d\n", shown)
 	fmt.Fprintf(&sb, "omitted: %d\n", omitted)
 	fmt.Fprintf(&sb, "next_offset: %s\n\n", nextOffset)
-	fmt.Fprintf(&sb, "There are %d enabled lore items. This catalog is for candidate discovery only; read a complete body directly by unique name or search with filters.\n\n", total)
+	fmt.Fprintf(&sb, "There are %d enabled lore items in this catalog. For complete bodies, query by unique name or search with filters.\n\n", total)
 	return sb.String()
 }
 

@@ -3,6 +3,7 @@ package serialstore
 import (
 	"bytes"
 	"compress/gzip"
+	"context"
 	"encoding/base64"
 	"encoding/json/v2"
 	"io"
@@ -88,7 +89,10 @@ func pack(data []byte, inline bool, blocks map[string][]byte) (ref, error) {
 
 // Validate the head before constructing any block paths, and bound both the
 // compressed and decompressed streams before trusting data from disk.
-func restore(root string, r ref) ([]byte, error) {
+func restore(ctx context.Context, root string, r ref) ([]byte, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	if !r.valid() {
 		return nil, ErrConflict
 	}
@@ -101,6 +105,9 @@ func restore(root string, r ref) ([]byte, error) {
 		compressed.Write(raw)
 	}
 	for _, id := range r.Blocks {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
 		file, err := read(root, blockPath(id))
 		if err != nil {
 			return nil, err

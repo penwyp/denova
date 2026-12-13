@@ -21,11 +21,12 @@ const (
 	ideContextMaxPathRunes          = 240
 )
 
-// IDEContextRef carries bounded, model-visible IDE focus state for one turn.
-// It contains paths only and never editor contents.
+// IDEContextRef carries editor paths and an optional server-issued turn
+// revision. Only the paths are rendered as model-visible IDE state.
 type IDEContextRef struct {
-	CurrentFile string   `json:"current_file,omitempty"`
-	OpenFiles   []string `json:"open_files,omitempty"`
+	ContinuationRevision string   `json:"continuation_revision,omitempty"`
+	CurrentFile          string   `json:"current_file,omitempty"`
+	OpenFiles            []string `json:"open_files,omitempty"`
 }
 
 type IDEWorkspaceRuntimeContexts struct {

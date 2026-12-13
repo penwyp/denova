@@ -117,6 +117,19 @@ func prepareTurnContext(ctx context.Context, input turnContextPreparationInput) 
 	if err != nil {
 		return preparedTurnContext{}, err
 	}
+	if input.Request.IDEContext.ContinuationRevision != "" {
+		evidence := input.Request.ContinuationEvidence
+		complete := false
+		for _, fragment := range assembled.Context.Fragments {
+			if fragment.ID == continuationFragmentID {
+				complete = fragment.Included && !fragment.Truncated && strings.TrimSpace(fragment.Content) == strings.TrimSpace(evidence)
+				break
+			}
+		}
+		if !complete || len(evidence) > ContinuationEvidenceMaxBytes || strings.TrimSpace(evidence) == "" {
+			return preparedTurnContext{}, fmt.Errorf("writing handoff must fit the model context in full")
+		}
+	}
 	if err := validateExplicitSkillProjection(assembled.Context, explicitSkills); err != nil {
 		return preparedTurnContext{}, err
 	}

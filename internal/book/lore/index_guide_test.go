@@ -244,3 +244,46 @@ func TestLoreIndexContextOverflowDoesNotLoseStoredContent(t *testing.T) {
 		t.Fatal("overflow handling modified stored content")
 	}
 }
+
+func TestDisabledOnlyIndexReportsScopeWithoutExposingItems(t *testing.T) {
+	store := NewStore(t.TempDir())
+	snapshot := func() (string, string) {
+		t.Helper()
+		index, err := store.ProgressiveContextMarkdown()
+		if err != nil {
+			t.Fatal(err)
+		}
+		revision, err := store.Revision()
+		if err != nil {
+			t.Fatal(err)
+		}
+		return index, revision
+	}
+	empty, initial := snapshot()
+	if empty != "" {
+		t.Fatalf("empty project acquired context: %s", empty)
+	}
+	disabled := false
+	record, err := store.Create(ItemInput{Enabled: &disabled, Name: "PRIVATE_NAME", Type: "character", Content: "PRIVATE_BODY",
+		BriefDescription: "PRIVATE_DESCRIPTION", Provenance: &Provenance{Kind: "extension", SourceName: "PRIVATE_BOOK"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	index, revision := snapshot()
+	if initial == revision || strings.Contains(index, "PRIVATE_") || !strings.Contains(index, "library_stored: 1 (characters: 1, other: 0)") || !strings.Contains(index, "library_enabled: 0") {
+		t.Fatalf("missing discovery scope or exposed a private item: %s", index)
+	}
+	if _, err := store.ApplyOperations("Edit hidden content", []Operation{{Op: "update", ID: record.ID, Item: ItemInput{Content: "PRIVATE_REPLACEMENT"}}}); err != nil {
+		t.Fatal(err)
+	}
+	if after, changed := snapshot(); after != index || changed != revision {
+		t.Fatal("private content edits changed the visible prefix or revision")
+	}
+	enabled := true
+	if _, err := store.ApplyOperations("Accept item", []Operation{{Op: "update", ID: record.ID, Item: ItemInput{Enabled: &enabled}}}); err != nil {
+		t.Fatal(err)
+	}
+	if after, changed := snapshot(); changed == revision || !strings.Contains(after, "PRIVATE_NAME") || strings.Contains(after, "not empty") {
+		t.Fatalf("author approval did not refresh index: %s", after)
+	}
+}

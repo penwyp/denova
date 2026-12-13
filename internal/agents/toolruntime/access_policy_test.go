@@ -156,3 +156,42 @@ func accessPolicyToolNames(t *testing.T, definitions []agenttool.ToolDefinition)
 	}
 	return names
 }
+
+func TestContinuationScopesTextReadsAndRejectsRawLore(t *testing.T) {
+	root := t.TempDir()
+	guard := NewOrchestratorMiddleware(OrchestratorConfig{Workspace: root})
+	ctx := ContextWithToolAccessMode(t.Context(), ToolAccessModeContinuation)
+	desc := producttools.BoundedReadDescriptor(agenttool.ToolSourceRead, config.AgentToolFilesystemRead)
+	tools := []agenttool.ToolDefinition{accessPolicyDefinition(t, "read", desc), accessPolicyDefinition(t, "grep", desc)}
+	scoped := FilterToolsForAccessMode(ctx, &agentmiddleware.RunContext{Tools: tools})
+	if names := accessPolicyToolNames(t, scoped.Tools); len(names) != 1 || names[0] != "read" {
+		t.Fatal(names)
+	}
+	for _, tc := range []struct {
+		tool    int
+		args    string
+		allowed bool
+	}{
+		{0, `{"path":"chapters/v00001-Train/ch00001-Arrival.md","offset":1,"limit":10}`, true},
+		{0, `{"path":"setting/progress.md"}`, true},
+		{0, `{"path":"references/notes.tsv"}`, true},
+		{0, `{"path":"setting/lore/items.json"}`, false},
+		{0, `{"path":"setting/lore/summary.md"}`, false},
+		{0, `{"path":"references/../setting/lore/items.json"}`, false},
+		{0, `{"path":"references/notes.md","path":"setting/lore/items.json"}`, false},
+		{0, `{"path":"references/notes.md","Path":"setting/lore/items.json"}`, false},
+		{0, `{"path":"/external.txt"}`, false},
+		{0, `{"path":"https://example.org/story.md"}`, false},
+		{1, `{"command":"rg . setting/lore"}`, false},
+	} {
+		info, err := tools[tc.tool].Tool.Info(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		call := &agentmiddleware.ToolContext{Name: info.Name, Definition: agenttool.ToolDefinitionSnapshot{Info: info, Descriptor: desc}}
+		got := guard.buildToolDecision(ctx, call, tc.args)
+		if (got.Action == "allowed") != tc.allowed {
+			t.Errorf("unexpected result for %s: %s (%s)", tc.args, got.Action, got.Reason)
+		}
+	}
+}

@@ -39,6 +39,7 @@ import { useSkillCommands } from '@/hooks/useSkillCommands'
 import { DEFAULT_WRITING_SKILL, resolveWritingSkillSelection, useWritingSkillOptions } from '@/hooks/useWritingSkillOptions'
 import type { PersistedUserSettingsController } from '@/hooks/usePersistedUserSettings'
 import { AgentChatPane } from './AgentChatPane'
+import { ContinuationPanel } from './ContinuationPanel'
 import { LoadingState } from '@/components/common/LoadingState'
 import { SessionHistoryPopover } from './SessionHistoryPopover'
 import { SessionManagementPanel } from './SessionManagementPanel'
@@ -191,6 +192,8 @@ export interface AgentPanelProps {
   onReviewFeedbackSubmitted?: (feedback: ReviewFeedbackBatch) => void
   onReviewFeedbackSubmissionFailed?: (feedback: ReviewFeedbackBatch) => void
   onOpenChangeReview?: (reviewThreadID: string, groupID: string) => void
+  /** The workspace host must flush local edits before the handoff reads persisted files. */
+  onBeforeContinuation?: () => Promise<boolean>
   onWorkspaceChanged?: (paths: string[]) => void | Promise<void>
   /** Hosts with a tab model own sub-Agent navigation; standalone surfaces use an inline fallback. */
   activeSubAgentSession?: AgentSubAgentSessionTarget | null
@@ -282,6 +285,7 @@ function AgentPanelComponent({
   onReviewFeedbackSubmissionFailed,
   onOpenChangeReview,
   onWorkspaceChanged,
+  onBeforeContinuation,
   activeSubAgentSession = null,
   onSubAgentSessionOpen,
 }: AgentPanelProps) {
@@ -487,7 +491,7 @@ function AgentPanelComponent({
     [activeRunID, changeGroupsQuery.data, isExecutionActive, onOpenChangeReview, onWorkspaceChanged, projectId],
   )
 
-  const sendWithWritingSkill = async (message: string, inputOptions?: InputAreaSendOptions) => {
+  const sendWithWritingSkill = async (message: string, inputOptions?: InputAreaSendOptions, continuationRevision?: string) => {
     // Snapshot only persisted Project files, using the same API as version management.
     const snapshot = message.trim().match(/^\/snapshot(?:\s+([\s\S]*))?$/)
     if (snapshot) {
@@ -551,7 +555,12 @@ function AgentPanelComponent({
     }
     const accepted = await onSend(effectiveMessage, {
       attachments: inputOptions?.attachments,
-      ...(generalAgent || page ? {} : { writingSkill, ideContext, imagePresetId, tellerId: ideTellerId }),
+      ...(generalAgent || page ? {} : {
+        writingSkill,
+        ideContext: continuationRevision ? { ...ideContext, continuationRevision } : ideContext,
+        imagePresetId,
+        tellerId: ideTellerId,
+      }),
       pageContext: page?.context,
       reviewFeedback: feedback,
       reviewFeedbackDisplay: feedbackSelection.length
@@ -623,8 +632,30 @@ function AgentPanelComponent({
   })
   // Prompt starters belong to the docked page surface. The full AgentChat workbench opens on a
   // clean conversation because its project tabs are not tied to one page task.
-  const emptyChatContent =
-    dockedChrome && messages.length === 0 && !isStreaming ? quickPrompts.cards : null
+  const showStarters = dockedChrome && messages.length === 0 && !isStreaming
+  const writingDock = active && dockedChrome && !generalAgent && !page && quickPromptScope === 'writing' && projectId && onBeforeContinuation
+  const emptyChatContent = writingDock ? (
+    <div
+      className="min-w-0 shrink-0 overflow-y-auto"
+      style={{ maxHeight: `min(${showStarters ? 72 : 45}%, max(3rem, calc(100% - ${inputAreaHeight + 24}px)))` }}
+    >
+      <ContinuationPanel
+        key={JSON.stringify([projectId, activeSessionId])}
+        projectId={projectId}
+        compact={!showStarters}
+        external={!!agentSelectionConfig.snapshot?.runtime && agentSelectionConfig.snapshot.runtime.kind !== 'native'}
+        disabled={sessionTransitionPending || persistedSettings.loading || agentSelectionConfig.loading || agentSelectionConfig.saving || isExecutionActive || isStreaming ||
+          commandSubmitting || abortPending || runtimeRecovering || recoveryFailed || recoveryPaused ||
+          runtimeProjection?.phase === 'suspended' || !!runtimeProjection?.pending_interruption_id || !!runtimeProjection?.queue?.length}
+        contextPending={planMode || !!reviewFeedback?.length || !!references.length || !!loreReferences.length ||
+          !!styleScenes.length || !!textSelections.length}
+        onFlush={onBeforeContinuation}
+        onChanged={onWorkspaceChanged}
+        onGenerate={(prompt, revision) => sendWithWritingSkill(prompt, undefined, revision)}
+      />
+      {showStarters && quickPrompts.cards}
+    </div>
+  ) : showStarters ? quickPrompts.cards : null
   const resolveAsk = useCallback(
     async (view: AgentMessageView, action: { status: 'answered'; answers: AgentAskAnswer[] } | { status: 'cancelled' }) => {
       const askID = agentViewAskID(view)

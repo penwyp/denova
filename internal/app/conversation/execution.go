@@ -104,7 +104,7 @@ func (execution Execution) Start(ctx context.Context, request agentchat.ChatRequ
 	if execution.runtime.Session == nil {
 		return nil, errors.New("external execution requires a Session")
 	}
-	if request.PlanMode {
+	if request.PlanMode || request.IDEContext.ContinuationRevision != "" {
 		return nil, conversationconfig.ErrRuntimeCapabilityUnsupported
 	}
 	if err := execution.engines.Operations.Recover(ctx, execution.runtime.ProjectID, execution.runtime.Session); err != nil {

@@ -357,6 +357,12 @@ func (m *OrchestratorMiddleware) buildToolDecision(ctx context.Context, toolCtx 
 		decision.Reason = toolAccessModeBlockedMessage(mode, manifest.Name, manifest.ToolDescriptor)
 		return decision
 	}
+	if toolAccessModeFromContext(ctx) == ToolAccessModeContinuation && manifest.Capability == config.AgentToolFilesystemRead &&
+		(m == nil || !continuationReadAllowed(m.workspace, name, args)) {
+		decision.Action = "blocked"
+		decision.Reason = "[tool error] Use a project-relative manuscript, setting or reference text file for this review. Use query_lore_items for enabled Lore or query_story_evidence for the imported archive."
+		return decision
+	}
 	if m != nil && m.enforceToolSettings && manifest.Capability != "" && !config.AgentToolAllowed(m.toolSettings, manifest.Capability) {
 		decision.Action = "blocked"
 		decision.Reason = disabledToolCapabilityMessage(manifest.Name, manifest.Capability)

@@ -42,9 +42,14 @@ func (s *Store) ReadAny(id string) (Item, error) {
 }
 
 func (s *Store) ReadMany(ids []string) (ReadResult, error) {
-	if len(ids) == 0 {
-		return ReadResult{}, errors.New("资料 ID 列表不能为空")
+	items, err := s.List()
+	if err != nil {
+		return ReadResult{}, err
 	}
+	return readManyIDs(items, ids)
+}
+
+func readManyIDs(items []Item, ids []string) (ReadResult, error) {
 	wanted := make([]string, 0, len(ids))
 	seen := make(map[string]bool, len(ids))
 	for _, id := range ids {
@@ -57,10 +62,6 @@ func (s *Store) ReadMany(ids []string) (ReadResult, error) {
 	}
 	if len(wanted) == 0 {
 		return ReadResult{}, errors.New("资料 ID 列表不能为空")
-	}
-	items, err := s.List()
-	if err != nil {
-		return ReadResult{}, err
 	}
 	byID := make(map[string]Item, len(items))
 	for _, item := range items {
@@ -87,6 +88,10 @@ func (s *Store) ReadManyNames(names []string) (ReadResult, error) {
 	if err != nil {
 		return ReadResult{}, err
 	}
+	return readManyNames(items, names)
+}
+
+func readManyNames(items []Item, names []string) (ReadResult, error) {
 	byName := make(map[string]Item, len(items))
 	for _, item := range items {
 		byName[loreNameKey(item.Name)] = item
@@ -142,7 +147,11 @@ func (s *Store) Search(query, itemType string, limit int) ([]Item, error) {
 }
 
 func (s *Store) SearchIndexMarkdown(options IndexOptions) (string, error) {
-	items, _, err := s.indexQueryItems(options)
+	collection, err := s.loadOrCreate()
+	if err != nil {
+		return "", err
+	}
+	items, _, err := collection.indexQueryItems(options)
 	if err != nil {
 		return "", err
 	}

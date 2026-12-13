@@ -228,11 +228,7 @@ func (guide IndexGuide) itemDetail(item Item) string {
 	return detail
 }
 
-func (s *Store) indexQueryItems(options IndexOptions) ([]Item, []IndexGroup, error) {
-	collection, err := s.loadOrCreate()
-	if err != nil {
-		return nil, nil, err
-	}
+func (collection Collection) indexQueryItems(options IndexOptions) ([]Item, []IndexGroup, error) {
 	selected := map[string]bool{}
 	var guides []IndexGroup
 	if len(options.GroupNames) > 0 {

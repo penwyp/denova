@@ -102,36 +102,56 @@ func Prepare(storeRoot string, workspace []byte) (*Plan, error) {
 	return p, nil
 }
 
+type currentWorkspace struct {
+	head    head
+	book    *workspace
+	reviews fields
+}
+
+// Read the same validated, content-addressed documents for import conflict
+// checks and evidence lookups. Consumers never receive a partial result.
+func loadCurrent(ctx context.Context, root string, data []byte, collect func(card)) (*currentWorkspace, error) {
+	var h head
+	if json.Unmarshal(data, &h) != nil || h.Version != 1 || !h.Current.valid() ||
+		(h.Previous != nil && !h.Previous.valid()) {
+		return nil, ErrConflict
+	}
+	book, err := restore(ctx, root, h.Current.Book)
+	if err != nil {
+		return nil, err
+	}
+	local, err := decodeBook(ctx, book, collect)
+	if errors.Is(err, ErrInvalid) {
+		return nil, ErrConflict
+	}
+	if err != nil {
+		return nil, err
+	}
+	overlay, err := restore(ctx, root, h.Current.Reviews)
+	if err != nil {
+		return nil, err
+	}
+	decisions, err := local.decisions(overlay)
+	if err != nil {
+		return nil, ErrConflict
+	}
+	return &currentWorkspace{head: h, book: local, reviews: decisions}, nil
+}
+
 func (p *Plan) mergeLocal(root string, incoming *workspace, reviews fields) error {
 	file, err := p.inspect(root, headPath)
 	if err != nil || !file.Exists {
 		return err
 	}
-	var h head
-	if json.Unmarshal(file.Content, &h) != nil || h.Version != 1 || !h.Current.valid() ||
-		(h.Previous != nil && !h.Previous.valid()) {
-		return ErrConflict
-	}
-	p.existing = &h
-	book, err := restore(root, h.Current.Book)
+	current, err := loadCurrent(context.Background(), root, file.Content, nil)
 	if err != nil {
 		return err
 	}
-	local, err := decodeBook(book)
-	if err != nil {
-		return ErrConflict
-	}
+	p.existing = &current.head
+	local, decisions := current.book, current.reviews
 	p.ExistingHash = local.SourceHash
 	if local.SourceHash != incoming.SourceHash {
 		return ErrDifferentBook
-	}
-	overlay, err := restore(root, h.Current.Reviews)
-	if err != nil {
-		return err
-	}
-	decisions, err := local.decisions(overlay)
-	if err != nil {
-		return ErrConflict
 	}
 	for id, value := range decisions {
 		if !bytes.Equal(local.byID[id], incoming.byID[id]) {

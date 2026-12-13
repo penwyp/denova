@@ -123,12 +123,13 @@ var heading = regexp.MustCompile(`^#{1,6}[\s\p{Zs}]+`)
 
 // The table of contents can use a different title from a source edition.
 // Strip its first line only if it actually names the source chapter.
-func markdown(s section, title string) string {
-	text := strings.TrimPrefix(s.Text, "\ufeff")
+// SourceMarkdown renders an imported source exactly as in the native editor.
+func SourceMarkdown(text, original, title string) string {
+	text = strings.TrimPrefix(text, "\ufeff")
 	text = strings.ReplaceAll(strings.ReplaceAll(text, "\r\n", "\n"), "\r", "\n")
 	first, body, _ := strings.Cut(text, "\n")
 	first = strings.TrimSpace(first)
-	original := strings.TrimSpace(s.Title)
+	original = strings.TrimSpace(original)
 	if original != "" && (first == original || heading.ReplaceAllString(first, "") == original) {
 		text = body
 	}
@@ -153,7 +154,7 @@ func (p *Package) chapters(raw oldjson.RawMessage, sections map[string]section, 
 				return errors.New("invalid chapter source or title")
 			}
 			delete(sections, ch.SourceID)
-			file.Content = markdown(s, ch.Title)
+			file.Content = SourceMarkdown(s.Text, s.Title, ch.Title)
 			if !validChapter(file) {
 				return errors.New("invalid native chapter content")
 			}

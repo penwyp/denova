@@ -57,8 +57,9 @@ function boundedReferenceDetail(value: string): string {
 }
 
 export function normalizeIDEContext(context?: IDEContext) {
-  if (!context?.currentFile && !context?.openFiles?.length) return undefined
+  if (!context?.currentFile && !context?.openFiles?.length && !context?.continuationRevision) return undefined
   return {
+    ...(context.continuationRevision ? { continuation_revision: context.continuationRevision } : {}),
     current_file: context.currentFile || undefined,
     open_files: context.openFiles?.length ? context.openFiles : undefined,
   }

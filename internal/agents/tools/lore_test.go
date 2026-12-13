@@ -230,3 +230,62 @@ func TestWriteLoreItemsKeepsBatchEntitiesSeparateDuringPartialUpdates(t *testing
 	}
 	t.Fatal("write_lore_items was not registered")
 }
+
+func TestLoreQueryDistinguishesStoredItemsFromReadableMatches(t *testing.T) {
+	workspace := t.TempDir()
+	store := lore.NewStore(workspace)
+	var observed []string
+	definitions, err := newLoreTools(workspace, false, loreToolsOptions{ReadPolicy: &loreReadPolicy{
+		OnRead: func(ids []string) { observed = append(observed, ids...) },
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var query agenttool.Tool
+	for _, definition := range definitions {
+		info, err := definition.Tool.Info(t.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if info.Name == "query_lore_items" {
+			query = definition.Tool
+		}
+	}
+	if query == nil {
+		t.Fatal("missing lore query tool")
+	}
+	check := func(input string, expected ...string) {
+		t.Helper()
+		res, err := query.Run(t.Context(), input)
+		if err != nil || res.Status != agentschema.ToolResultSuccess {
+			t.Fatalf("query failed: %v %v", res, err)
+		}
+		for _, want := range expected {
+			if !strings.Contains(res.ModelContent, want) {
+				t.Errorf("query %s missing %q: %s", input, want, res.ModelContent)
+			}
+		}
+		if strings.Contains(res.ModelContent, "PRIVATE_") || len(observed) != 0 {
+			t.Fatalf("exposed or marked a disabled body read: %s %v", res.ModelContent, observed)
+		}
+	}
+	check("{}", "library_stored: 0", "library_enabled: 0", "library_disabled: 0")
+	off := false
+	for _, item := range []lore.ItemInput{
+		{ID: "private-one", Type: "character", Name: "PRIVATE_CHARACTER", Content: "PRIVATE_BODY", Enabled: &off,
+			Provenance: &lore.Provenance{Kind: "extension", SourceName: "PRIVATE_BOOK", SourceRecordID: "PRIVATE_ROW"}},
+		{ID: "private-two", Name: "PRIVATE_SETTING", Type: "world", BriefDescription: "PRIVATE_BRIEF", Enabled: &off},
+	} {
+		if _, err := store.Create(item); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, input := range []string{"{}", `{"keywords":["PRIVATE"],"detail":"full"}`, `{"ids":["private-one"],"detail":"full"}`, `{"names":["someone"]}`} {
+		check(input, "library_stored: 2", "library_enabled: 0", "library_disabled: 2", "disabled_with_source: 1", "not empty", "total: 0")
+	}
+	if _, err := store.Create(lore.ItemInput{ID: "ferry", Name: "Ferry", Type: "world"}); err != nil {
+		t.Fatal(err)
+	}
+	check(`{"types":["character"]}`, "library_stored: 3", "library_enabled: 1", "library_disabled: 2", "total: 0", "No enabled match")
+	check(`{"names":["Ferry"]}`, "library_stored: 3", "library_enabled: 1", "library_disabled: 2", "total: 1", "Ferry")
+}
