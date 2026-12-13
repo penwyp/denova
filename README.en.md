@@ -170,10 +170,15 @@ Release builds explain usage statistics on first use. Collection is enabled by d
 Read [CONTRIBUTING.md](./CONTRIBUTING.md) before contributing. Common commands:
 
 ```bash
+./scripts/bootstrap.sh all
+./scripts/bootstrap.sh stop
+./scripts/bootstrap.sh restart
 ./scripts/bootstrap.sh fe
 ./scripts/bootstrap.sh be
 ./scripts/build.sh
 ```
+
+Both `all` (the default) and `restart` build the backend using the Go build cache. Vite handles frontend hot reload. A failed build leaves the running instance intact. Keep the terminal open and press Ctrl+C to stop, or run `stop` or `restart` in another terminal. These commands use `output/dev/denova.pid` to manage the combined session in this checkout. Separately started `fe` and `be` processes are unaffected.
 
 ## Community
 

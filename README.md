@@ -170,10 +170,15 @@ Google Gemini 文本模型可在连接的协议选项中选择「Gemini 原生�
 贡献代码前请先阅读 [CONTRIBUTING.md](./CONTRIBUTING.md)。常用命令：
 
 ```bash
+./scripts/bootstrap.sh all
+./scripts/bootstrap.sh stop
+./scripts/bootstrap.sh restart
 ./scripts/bootstrap.sh fe
 ./scripts/bootstrap.sh be
 ./scripts/build.sh
 ```
+
+`all`（默认）和 `restart` 都会先用 Go 构建缓存增量编译后端，前端由 Vite 热更新。编译失败时旧实例继续运行。启动终端保持前台运行，可按 Ctrl+C 停止。另开终端执行 `stop` 或 `restart` 时，脚本通过 `output/dev/denova.pid` 管理当前检出目录的整套服务，不接管单独启动的 `fe` 或 `be`。
 
 ## 欢迎交流
 

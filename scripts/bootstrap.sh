@@ -108,15 +108,17 @@ FRONTEND_PORT="$(resolve_port "${DENOVA_FRONTEND_PORT:-}" "${NOVA_FRONTEND_PORT:
 FRONTEND_URL="http://localhost:${FRONTEND_PORT}"
 BACKEND_URL="http://localhost:${BACKEND_PORT}"
 
-MODE="all"  # all | fe | be
+MODE="all"
 if [ $# -gt 0 ] && [[ "$1" != --* ]]; then
     MODE="$1"
     shift
 fi
 
 usage() {
-    echo "Usage: ./scripts/bootstrap.sh [all|fe|be] [options]"
+    echo "Usage: ./scripts/bootstrap.sh [all|stop|restart|fe|be] [options]"
     echo "  all  - Start the frontend and backend (default)"
+    echo "  stop - Stop this checkout's all session"
+    echo "  restart - Build, stop the all session and start again"
     echo "  fe   - Start only the frontend (Vite development server)"
     echo "  be   - Start only the backend (Go server)"
     echo ""
@@ -196,6 +198,70 @@ done
 
 BACKEND_URL="http://localhost:${BACKEND_PORT}"
 
+DEV_DIR="${ROOT_DIR}/output/dev"
+PID_FILE="${DEV_DIR}/denova.pid"
+DEV_BIN="${DEV_DIR}/denova"
+
+stop_all() {
+    local pid command_line group attempt
+    if [ ! -f "$PID_FILE" ]; then
+        echo "No managed Denova session."
+        return
+    fi
+    read -r pid < "$PID_FILE" || pid=""
+    if ! [[ "$pid" =~ ^[1-9][0-9]+$ ]] || [ "$pid" = 1 ]; then
+        echo "Error: invalid PID in $PID_FILE" >&2
+        return 1
+    fi
+    if ! ps -p "$pid" >/dev/null 2>&1; then
+        echo "Removing stale PID $pid."
+        rm -f "$PID_FILE"
+        return
+    fi
+    group="$(ps -p "$pid" -o pgid= | tr -d ' ')"
+    command_line="$(ps -ww -p "$pid" -o command=)"
+    if [ "$group" != "$pid" ] || [ "$command_line" != "$DEV_BIN --dev --dev-mode --no-open" ]; then
+        echo "Error: PID $pid is not this checkout's Denova process group." >&2
+        return 1
+    fi
+    echo "Stopping Denova (PID $pid)..."
+    kill -TERM -- "-$pid"
+    for ((attempt=0; attempt<150; attempt++)); do
+        if ! kill -0 -- "-$pid" 2>/dev/null; then
+            if [ "$(cat "$PID_FILE" 2>/dev/null)" = "$pid" ]; then
+                rm -f "$PID_FILE"
+            fi
+            return 0
+        fi
+        sleep 0.1
+    done
+    echo "Error: timed out stopping Denova (PID $pid)." >&2
+    return 1
+}
+
+run_all() {
+    local pid result=0
+    # Keep the script in the foreground and isolate Denova and Vite in one group.
+    set -m
+    /bin/bash -c '
+        set -C
+        echo "$$" > "$1" || exit 1
+        exec "$2" --dev --dev-mode --no-open
+    ' denova "$PID_FILE" "$DEV_BIN" &
+    pid=$!
+    set +m
+    trap 'kill -TERM -- "-$pid" 2>/dev/null || true' INT TERM HUP
+    wait "$pid" || result=$?
+    # A trapped signal interrupts wait. Reap the child and stop any remaining Vite workers.
+    kill -TERM -- "-$pid" 2>/dev/null || true
+    wait "$pid" 2>/dev/null || true
+    trap - INT TERM HUP
+    if [ "$(cat "$PID_FILE" 2>/dev/null)" = "$pid" ]; then
+        rm -f "$PID_FILE"
+    fi
+    return "$result"
+}
+
 case "$MODE" in
   fe|frontend)
     echo "==> Starting the Denova frontend development server"
@@ -249,7 +315,15 @@ case "$MODE" in
     exec go run ./cmd/denova --dev-mode --no-open
     ;;
 
-  all)
+  stop)
+    stop_all
+    ;;
+
+  all|restart)
+    if [ "$MODE" = all ] && [ -f "$PID_FILE" ]; then
+        echo "Error: Denova PID file exists. Use stop or restart: $PID_FILE" >&2
+        exit 1
+    fi
     echo "==> Starting Denova development services"
     echo "  The final URLs will be shown after the services start"
     echo ""
@@ -264,14 +338,14 @@ case "$MODE" in
         (cd web && pnpm install)
     fi
 
-    echo "==> Resolving Go dependencies"
-    go mod tidy
-
-    echo "==> Starting the frontend and backend"
+    mkdir -p "$DEV_DIR"
+    echo "==> Building Denova"
+    go build -o "$DEV_BIN" ./cmd/denova
+    if [ "$MODE" = restart ]; then
+        stop_all
+    fi
     echo "  Press Ctrl+C to stop"
-    echo ""
-
-    exec go run ./cmd/denova --dev --dev-mode --no-open
+    run_all
     ;;
 
   *)
