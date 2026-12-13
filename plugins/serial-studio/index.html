@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Serial Studio</title>
+  <link rel="stylesheet" href="./studio.css">
+  <script type="module" src="./src/studio.mjs"></script>
+</head>
+<body>
+  <header>
+    <div class="brand"><svg aria-hidden="true" viewBox="0 0 32 32"><path d="M4 6q6-1 12 3 6-4 12-3v19q-6-1-12 2-6-3-12-2ZM16 9v18M8 12l4 1m-4 4 4 1m8-5 4-1m-4 6 4-1"/></svg><h1 data-t="brand"></h1></div>
+    <nav aria-label="Studio"><button id="toWrite" data-t="write" aria-current="page"></button><button id="toOutline" data-t="outline"></button><button id="toArchive" data-t="archive"></button><button id="toReader" data-t="reader"></button></nav>
+    <div class="tools"><button id="resume" data-t="resume"></button><button id="saveDraft" data-t="saveDraft"></button></div>
+  </header>
+  <div id="notice" role="status" aria-live="polite"></div>
+  <main id="write" class="spread">
+    <section class="paper">
+      <div class="line">
+        <h2 data-t="draft"></h2>
+        <div class="tools">
+          <button id="choose" data-t="import"></button><input type="file" id="file" accept=".txt,.md" hidden>
+          <button id="project" data-t="project"></button>
+          <button id="newChapter" data-t="next"></button>
+        </div>
+      </div>
+      <div id="fileRow" hidden><select id="chapter" data-label="selectChapter"></select></div>
+      <div id="pathRow" class="line" hidden>
+        <input id="path" autocomplete="off" data-label="path" placeholder="chapters/ch00001-….md"><button id="read" data-t="read"></button>
+      </div>
+      <div class="line"><small id="source"></small><button id="apply" hidden data-t="apply"></button></div>
+      <input id="title" class="heading" data-ph="title" maxlength="200" data-label="title">
+      <textarea id="body" class="prose" data-ph="bodyHint" data-label="draft" spellcheck="false"></textarea>
+      <div class="line"><small id="total"></small><div class="tools"><button id="undo" disabled data-t="undo"></button><button id="copyDraft" data-t="copyDraft"></button></div></div>
+      <hr>
+      <div class="line"><h2 data-t="handoff"></h2><button id="resetTail" data-t="tailFromDraft"></button></div>
+      <textarea id="tail" rows="4" data-ph="tailHint" data-label="tail" spellcheck="false"></textarea>
+      <div class="line"><small id="scope"></small><small id="tailSize"></small></div>
+      <details id="memory">
+        <summary data-t="memory"></summary>
+        <div class="line"><input id="search" type="search" data-ph="search" data-label="search"><button id="searchBtn" data-t="lookup"></button></div>
+        <small data-t="memoryHint"></small>
+        <div id="matches"></div>
+      </details>
+    </section>
+    <section class="work">
+      <div class="line"><h2 data-t="scene"></h2>
+        <select id="mode" data-label="mode"><option value="continue" data-t="continue"></option><option value="rewrite" data-t="rewrite"></option><option value="beats" data-t="beats"></option><option value="review" data-t="review"></option></select>
+      </div>
+      <div class="parameters">
+        <label><span data-t="pov"></span><input id="pov" data-ph="povHint" maxlength="150"></label>
+        <label><span data-t="words"></span><input id="words" type="number" min="100" max="2000" step="50" value="600"></label>
+      </div>
+      <label><span data-t="goal"></span><textarea id="goal" rows="2" data-ph="goalHint"></textarea></label>
+      <label><span data-t="rules"></span><textarea id="rules" rows="2" data-ph="rulesHint"></textarea></label>
+      <label><span data-t="stop"></span><input id="stop" data-ph="stopHint"></label>
+      <div class="line request"><button id="preview" data-t="preview"></button><button id="generate" class="primary" data-t="generate"></button><button id="cancel" class="bad" hidden data-t="cancel"></button></div>
+      <small id="aiHint"></small>
+      <hr>
+      <div class="line"><h2 data-t="candidate"></h2><div class="tools"><button id="alt" data-t="alt"></button><button id="discard" data-t="discard"></button></div></div>
+      <div id="alternatives" class="tools"></div>
+      <textarea id="result" class="prose" data-ph="candidateHint" data-label="candidate"></textarea>
+      <div id="checks" role="status"></div>
+      <div class="line"><small id="resultCount"></small><div class="tools"><button id="copy" data-t="copy"></button><button id="accept" class="primary" data-t="accept"></button></div></div>
+    </section>
+  </main>
+  <main id="outline" class="spread" hidden>
+    <section>
+      <div class="line"><h2 data-t="sample"></h2><button id="importOutline" data-t="import"></button></div>
+      <p data-t="strategy"></p>
+      <label><span data-t="boundaries"></span><input id="starts" data-ph="startsHint"></label>
+      <label><span data-t="exclusions"></span><input id="omit" data-ph="skipHint"></label>
+      <div class="line"><button id="autoStarts" data-t="autoStarts"></button><button id="replan" data-t="replan"></button></div>
+      <div class="line"><small id="estimate"></small><button id="selection" data-t="selection"></button></div>
+      <ol id="plan"></ol>
+      <div class="line"><button id="extract" class="primary" data-t="extract"></button><button id="abortExtract" hidden data-t="cancel"></button></div>
+      <small data-t="extractHint"></small>
+    </section>
+    <section>
+      <div class="line"><h2 data-t="outlines"></h2><button id="exportPlan" data-t="exportPlan"></button></div>
+      <small id="progress"></small>
+      <textarea id="outlineResult" class="prose" rows="12" readonly data-label="outlines"></textarea>
+      <label><span data-t="planning"></span><textarea id="authorPlan" rows="7" data-ph="planningHint"></textarea></label>
+      <small data-t="privateHint"></small>
+      <div class="tools"><button id="storePlan" data-t="storePlan"></button><button id="exportNotes" data-t="exportNotes"></button></div>
+    </section>
+  </main>
+  <main id="archive" class="spread" hidden>
+    <section>
+      <div class="line"><h2 data-t="confirmTitle"></h2><button id="edit" data-t="back"></button></div>
+      <h3 id="archiveTitle"></h3>
+      <pre class="page" id="submission"></pre>
+      <label><span data-t="branch"></span><input id="branch" value="main" maxlength="70"></label>
+      <label><span data-t="parent"></span><select id="parent"></select></label>
+      <label><span data-t="note"></span><textarea id="note" rows="3" data-ph="noteHint"></textarea></label>
+      <div class="line"><h2 data-t="evidence"></h2><button id="addFact" data-t="addFact"></button></div>
+      <div id="facts"></div>
+      <small data-t="factHint"></small>
+      <button id="saveEdition" class="primary" data-t="confirmTitle"></button>
+    </section>
+    <section>
+      <div class="line"><h2 data-t="history"></h2><button id="reload" data-t="reload"></button></div>
+      <div id="editions"></div>
+      <article id="editionView" hidden>
+        <h3 id="editionTitle"></h3><small id="hash"></small>
+        <pre class="page" id="verified"></pre>
+        <p id="handoff"></p><div id="approvedFacts"></div>
+        <div class="tools"><button id="fork" data-t="fork"></button><button id="revise" data-t="revise"></button><button id="export" data-t="export"></button><button id="publish" class="primary" data-t="publish"></button></div>
+        <small data-t="publishHint"></small>
+      </article>
+    </section>
+  </main>
+  <main id="reader" hidden>
+    <section class="reading">
+      <div class="line"><h2 data-t="reader"></h2><button id="font" data-t="font"></button></div>
+      <select id="published" data-label="published"></select>
+      <h3 id="readerTitle"></h3><pre id="readerText" class="page"></pre>
+      <div class="line"><button id="prev" data-t="prev"></button><small id="readerPosition"></small><button id="next" data-t="nextReader"></button></div>
+      <hr><small data-t="readerHint"></small>
+    </section>
+  </main>
+  <dialog id="modal">
+    <h2 id="question"></h2><p id="detail"></p>
+    <textarea id="payload" class="prose" rows="11" readonly hidden data-label="preview"></textarea>
+    <div class="tools"><button id="copyPrompt" data-t="copyPrompt" hidden></button><button id="no" data-t="no"></button><button class="primary" id="yes" data-t="yes"></button></div>
+  </dialog>
+</body>
+</html>
