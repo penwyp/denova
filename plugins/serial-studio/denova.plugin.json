@@ -1,0 +1,23 @@
+{
+  "manifestVersion": 1,
+  "id": "penwyp.serial-studio",
+  "name": { "zh-CN": "连载工坊", "en-US": "Serial Studio" },
+  "description": {
+    "zh-CN": "从章末续写，比较草稿、核对线索、保存定稿和预读公开版。",
+    "en-US": "Continue a chapter, compare drafts, check evidence, and keep editions for reader previews."
+  },
+  "version": "1.0.0",
+  "minHostVersion": "0.9.0",
+  "apiMajor": 1,
+  "distribution": { "files": ["index.html", "studio.css", "src", "locales", "client.mjs", "LICENSE"] },
+  "permissions": {
+    "required": ["assets.read", "assets.write"],
+    "optional": ["agents.run", "project.content.read", "project.content.write"]
+  },
+  "projectContent": ["chapters"],
+  "contributes": {
+    "panels": [{"id": "studio", "titleKey": "panel.title", "contexts": ["writing", "general"], "viewId": "studio"}]
+  },
+  "views": [{"id": "studio", "source": {"kind": "static", "path": "index.html"}}],
+  "locales": {"zh-CN": "locales/zh-CN.json", "en-US": "locales/en-US.json"}
+}
