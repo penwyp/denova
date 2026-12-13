@@ -99,3 +99,34 @@ dialog .tools{justify-content:flex-end;margin-top:1rem}
   .brand svg{width:23px}
   #notice{padding:.35rem .85rem}
 }
+
+#library{margin:0 1.2rem 2rem}
+.libTop{margin-bottom:1rem}
+#libName{font-size:1.4rem}
+.catalog{display:grid;grid-template-columns:minmax(19rem,29%) minmax(0,1fr);gap:1rem;align-items:start}
+.catalogIndex{gap:.6rem;position:sticky;top:2.2rem}
+#libResults{max-height:52vh;overflow:auto;display:grid;gap:.35rem}
+#libResults button{display:grid;gap:.28rem;text-align:left}
+#libResults button[aria-pressed=true]{border-color:var(--accent);background:var(--muted)}
+#reviewState{font-size:.9rem;color:var(--accent)}
+#cardBody,#cardBase{margin:1rem 0 1.25rem;white-space:pre-wrap}
+#cardTags button{color:var(--accent);background:var(--soft);padding:.26rem .55rem;font-size:.87rem}
+#cardRefs{display:grid;gap:.45rem;max-height:32vh;overflow:auto;margin:.75rem 0}
+#cardRefs button{display:grid;text-align:left;gap:.25rem;background:var(--soft);line-height:1.65}
+#cardRefs small{color:var(--accent)}
+#reviewNote,#reviewHint{margin:.8rem 0;display:block}
+#sourceDialog{max-width:min(95vw,62rem)}
+#sourceBody{max-height:60vh;line-height:2;margin:.6rem 0}
+#sourceBody mark{background:var(--muted);color:var(--accent);font-weight:bold}
+#sourceChoice{margin-top:.85rem}
+#library .line,nav{flex-wrap:wrap}
+#libState{min-width:7rem}
+@media(max-width:740px){
+  #library{margin:0 .6rem 1rem}
+  .catalog{grid-template-columns:1fr}
+  .catalogIndex{position:static}
+  #libResults{max-height:22vh}
+  #library section{padding:.85rem}
+}
+#sourceSearch{margin:.75rem 0}
+#sourceSearch input{min-width:8rem}

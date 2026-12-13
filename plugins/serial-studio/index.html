@@ -11,10 +11,80 @@
 <body>
   <header>
     <div class="brand"><svg aria-hidden="true" viewBox="0 0 32 32"><path d="M4 6q6-1 12 3 6-4 12-3v19q-6-1-12 2-6-3-12-2ZM16 9v18M8 12l4 1m-4 4 4 1m8-5 4-1m-4 6 4-1"/></svg><h1 data-t="brand"></h1></div>
-    <nav aria-label="Studio"><button id="toWrite" data-t="write" aria-current="page"></button><button id="toOutline" data-t="outline"></button><button id="toArchive" data-t="archive"></button><button id="toReader" data-t="reader"></button></nav>
+    <nav aria-label="Studio"><button id="toLibrary" data-t="library"></button><button id="toWrite" data-t="write" aria-current="page"></button><button id="toOutline" data-t="outline"></button><button id="toArchive" data-t="archive"></button><button id="toReader" data-t="reader"></button></nav>
     <div class="tools"><button id="resume" data-t="resume"></button><button id="saveDraft" data-t="saveDraft"></button></div>
   </header>
   <div id="notice" role="status" aria-live="polite"></div>
+  <main id="library" hidden>
+    <section class="libTop">
+      <div class="line">
+        <div><small id="libCredit"></small><h2 id="libName" data-t="library"></h2></div>
+        <div class="tools">
+          <button class="primary" id="bundleImport" data-t="bundleImport"></button>
+          <input type="file" accept=".json" id="bundleFile" hidden>
+          <button id="bundleExport" data-t="bundleExport" hidden></button>
+          <button id="feedback" data-t="feedback" hidden></button>
+          <button id="bundleRoll" data-t="bundleRoll" hidden></button>
+        </div>
+      </div>
+      <p id="libEmpty" data-t="libEmpty"></p>
+      <div class="line" id="libStats" hidden>
+        <small id="libCount"></small>
+        <div class="tools">
+          <button id="readSource" data-t="readSource"></button>
+          <button id="showPlan" data-t="showPlan"></button>
+          <button id="returnEnd" data-t="returnEnd"></button>
+        </div>
+      </div>
+    </section>
+    <div class="catalog" hidden id="libDesk">
+      <section class="catalogIndex">
+        <input type="search" id="libQuery" data-ph="queryHint" data-label="queryHint">
+        <select id="cardKind" data-label="allKinds"></select>
+        <select id="libArc" data-label="allArcs"></select>
+        <div class="line"><select id="libState" data-label="anyReview"></select><button id="libReset" data-t="libReset"></button></div>
+        <div class="line"><button id="listBack" data-label="prev">‹</button><small id="libPosition"></small><button id="listMore" data-label="nextReader">›</button></div>
+        <div id="libResults"></div>
+      </section>
+      <section class="catalogDetail">
+        <p id="noCard" data-t="noCard" hidden></p>
+        <article id="cardDetail">
+          <div class="line"><small id="cardMeta"></small><b id="reviewState"></b></div>
+          <h3 id="cardTitle"></h3>
+          <div class="tools" id="cardTags"></div>
+          <p class="prose" id="cardBody"></p>
+          <details id="originalRecord" hidden><summary data-t="originalRecord"></summary><p id="cardBase"></p></details>
+          <div class="line"><h2 data-t="proof"></h2><button id="sourceOpen" data-t="sourceOpen"></button></div>
+          <div id="cardRefs"></div>
+          <details id="reviewEdit"><summary data-t="reviewEdit"></summary><textarea rows="6" id="revBody" data-label="reviewEdit"></textarea></details>
+          <textarea id="reviewNote" rows="2" data-label="reviewNote" data-ph="reviewNote"></textarea>
+          <div class="tools">
+            <button class="primary" id="approveCard" data-t="approveCard"></button>
+            <button id="saveCard" data-t="saveCard"></button>
+            <button class="bad" id="rejectCard" data-t="rejectCard"></button>
+            <button id="nextCard" data-t="nextCard"></button>
+          </div>
+          <small data-t="reviewHint" id="reviewHint"></small>
+          <div class="tools">
+            <button id="useCard" data-t="useCard"></button>
+            <button id="openTask" data-t="openTask"></button>
+          </div>
+        </article>
+      </section>
+    </div>
+    <dialog id="sourceDialog">
+      <div class="line"><h2 id="sourceTitle"></h2><button id="sourceClose" data-t="sourceClose"></button></div>
+      <select id="sourceChoice" data-label="selectChapter"></select>
+      <div class="line" id="sourceSearch">
+        <input type="search" id="lineQuery" data-ph="lineQuery" data-label="lineQuery">
+        <button id="findEarlier" data-t="findEarlier"></button>
+        <button id="findLater" data-t="findLater"></button>
+        <small id="hitNumber"></small>
+      </div>
+      <pre class="page" tabindex="0" id="sourceBody"></pre>
+      <div class="tools"><button id="sectionPrev" data-t="prev"></button><button id="sectionNext" data-t="nextReader"></button><button id="toChapter" data-t="toChapter"></button></div>
+    </dialog>
+  </main>
   <main id="write" class="spread">
     <section class="paper">
       <div class="line">

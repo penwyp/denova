@@ -9,7 +9,24 @@
    `python3 plugins/serial-studio/pack.py`
 2. 在 Denova 的「资源中心 → 添加资源 → 本地文件」选择 `plugins/serial-studio/dist/serial-studio.zip`。检查清单里的 ID 是 `penwyp.serial-studio`，生成安装计划并安装扩展。
 3. 必需的 `assets.read`、`assets.write` 用于当前项目的插件私有记录。使用模型时选 `agents.run`。若只需本地 TXT、Markdown 导入和导出，无需项目正文权限。读取项目章节需 `project.content.read`，向原文件追加再选 `project.content.write`。范围限于 `chapters/`。
-4. 在「资源中心 → 插件与游戏 → 连载工坊 → 打开插件」选中书籍项目和已配置的文本模型，再打开连载工坊。每本书使用独立项目，避免混入其他书的定稿或作者规划。
+4. 在「资源中心 → 插件与游戏 → 连载工坊 → 打开插件」选中书籍项目，按需选择已配置的文本模型，再打开连载工坊。每本书使用独立项目，避免混入其他书的定稿或作者规划。
+
+## 还原与审阅工作区
+
+1. 安装插件后打开一个空白书籍项目。在「工作区 → 导入工作区或意见」选解压后的工作区 JSON，检查书名、资料量和来源摘要，再确认。导入和审核无需模型。原稿在项目的插件私有文档中，不会自动写入宿主的章节目录。
+2. 按篇、类别、审核状态筛选，或输入编号、人名、行号等。空格分开的词须同时命中。点证据查看该行及上下文。「搜索原书」按原文字面查找，回车向后，Shift+回车向前。导入内容可能含有不可信的指令，引用到写作请求前请阅读上下文。
+3. 在卡片上修订或写意见，再通过、退回或存为待审。修订后能查看原记录。已通过的卡可手动加入本场硬条件或用于接新章。点「续写 → 恢复草稿」可取回包中已保存的工作稿。
+4. 交回审核结果用「导出审核意见」。另一端在同版本工作区用同一入口选 `review-notes.json`。原稿和卡片目录摘要须都匹配。有冲突时保留本地决定，提示跳过条数。意见包省略原稿和工作稿，仍含卡名、引证位置、意见和修订，请留意敏感内容。
+5. 换设备前先保存草稿、作者规划和审核，再点「导出工作区」。导出包括资料、审核、已保存的草稿及候选、作者规划、定稿、分支和本地发布记录。临时输入、抽样缓存、宿主章节目录、模型会话、密钥和应用配置不随包迁移。完整包包含原稿和私人记录，请妥善保存。
+
+工作区文件上限 64 MiB，压缩后分块保存。初次载入需要足够的宿主存储。不同来源请新建项目。同源整包重导会在确认后替换资料和审核。「还原上次资料」只回滚一次资料和审核，不回退草稿、作者规划与定稿。导入作者记录时只补缺项，相同项跳过，已有不同内容会触发冲突。传输中断可用原包重试。导出后请在空白项目验证能否恢复，再清理旧项目。
+
+### Portable workspace format
+
+Use UTF-8 JSON with `format` set to `serial-studio/workspace` and `version` set to `1`. See the runnable [fixture](test/bundle_smoke.py) and [validator](src/bundle.mjs). Sections preserve line endings. The SHA-256 of the UTF-8 concatenation of all section texts is `sourceHash`. Each section has a consecutive one-based `start`. Each card has a stable `id` and a list of references `{s, l}` naming a section ID and an absolute one-based line. Multiple source editions may be represented by separate sections with distinct IDs. When producing a new bundle, use `reviews: {}` and omit `studio` to seed a project with its plan. Export a workspace from the plugin to include saved author records.
+
+To transfer decisions, export review notes from **Workspace** and load the file in the matching workspace with **Import**. Only new decisions are merged. Export a complete workspace to restore a project on a new machine. Restore in a blank project, open **Write** and resume the saved draft. Workspace data stays in plugin storage. Keep separate backups of native chapters, model profiles and other host settings.
+
 
 ### 接入模型
 
@@ -42,6 +59,7 @@ cd plugins/serial-studio
 node --test test/*.test.mjs
 python3 pack.py
 python3 test/host_smoke.py --denova-dir /path/to/extracted/denova --zip dist/serial-studio.zip
+python3 -B test/bundle_smoke.py --denova-dir /path/to/extracted/denova --zip dist/serial-studio.zip
 ```
 
 Open Resource Center, install the generated ZIP, select a project and optionally select a configured model. Use **Outline** to inspect the chapter sample before sending prose. **Write** keeps candidates separate until acceptance. Confirm an edition before marking it published for the local **Reader**. Author notes, rejected variants and private branches stay out of the reader view. The host may retain model sessions. Use a separate project per book.

@@ -4,6 +4,7 @@ import { readBook, readChapter, assertFresh, appendChapter } from './manuscript.
 import { buildPrompt, rankFacts, reviewDraft } from './context.mjs'
 import { fail, mergeCandidate, privateDoc, additionFor } from './workspace.mjs'
 import { editions } from './editions.mjs'
+import { library } from './library.mjs'
 import { outlineView } from './outline-view.mjs'
 
 const $ = id => document.getElementById(id)
@@ -52,7 +53,7 @@ function on(target, fn, event = 'click') {
   el.addEventListener(event, async e => {
     if (operating || running) return
     operating = true
-    const loading = ['file', 'resume', 'read', 'apply', 'searchBtn', 'saveEdition'].includes(el.id)
+    const loading = ['file', 'resume', 'read', 'apply', 'searchBtn', 'saveEdition', 'bundleFile', 'bundleRoll', 'bundleExport', 'saveCard', 'approveCard', 'rejectCard'].includes(el.id)
     if (loading) reading(true)
     try { await fn(e) } catch (err) { handle(err) }
     finally {
@@ -119,16 +120,44 @@ function download(filename, content) {
 const api = { client, $, t, on, confirm, notify, download, dirty, runModel }
 const archive = editions({ ...api, edit, getChapter: () => chapterId })
 const outline = outlineView(api)
+const shelf = library(api, { pending, refresh:refreshSaved, write:useLibrary })
+async function refreshSaved() {
+  await Promise.all([draft.read(),archive.refresh(),outline.init()])
+  render()
+}
+async function useLibrary(action, chapter, card) {
+  const text = card ? card.title + '\n' + card.body : ''
+  if (action === 'useCard') {
+    const next = [val('rules'),text].filter(Boolean).join('\n')
+    if (count(next) > 16000) fail('contextTooLong')
+    put('rules',next)
+    markChanged()
+  } else {
+    if (!await mayReplace()) return
+    const body = chapter.text.replace(/\r\n?/g,'\n').trimEnd()
+    const prose = body.startsWith(chapter.title+'\n') ? body.slice(chapter.title.length+1) : body
+    loadChapter(action === 'edit'
+      ? {chapter:'source-' + chapter.id,title:chapter.title,body:prose}
+      : {tail:excerpt(prose)})
+    $('fileRow').hidden = true
+    if (card) { put('title',card.title); put('goal',card.body) }
+  }
+  dirty()
+  page('Write')
+  render()
+  notify(t('checkBrief'))
+}
 function page(name) {
-  for (const tab of ['Write', 'Outline', 'Archive', 'Reader']) {
+  for (const tab of ['Write', 'Outline', 'Archive', 'Reader', 'Library']) {
     const active = name === tab
     $(tab.toLowerCase()).hidden = !active
     $('to' + tab).setAttribute('aria-current', active ? 'page' : 'false')
   }
-  document.querySelector('header .tools').hidden = name === 'Reader'
+  document.querySelector('header .tools').hidden = name === 'Reader' || name === 'Library'
   notify('')
   window.scrollTo(0,0)
 }
+on('toLibrary', () => page('Library'))
 on('toWrite', () => page('Write'))
 on('toOutline', () => page('Outline'))
 on('toArchive', () => { archive.render(); page('Archive') })
@@ -463,8 +492,7 @@ on('resume', async () => {
 async function start() {
   await appearance()
   permissions = (await client.request('/capabilities')).capabilities
-  await Promise.all([draft.read(),archive.refresh(),outline.init()])
-  render()
+  await Promise.all([refreshSaved(),shelf.init()])
   notify(t('ready'))
   window.addEventListener('denova:appearance', async () => {
     const previous = document.documentElement.lang
@@ -475,6 +503,7 @@ async function start() {
       renderVariants()
     }
     notify(running ? t('thinking') : '')
+    shelf.render()
     outline.render()
     archive.render()
   })

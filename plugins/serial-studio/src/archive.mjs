@@ -12,7 +12,7 @@ function fail(code, diagnostic) {
   throw Object.assign(new Error(diagnostic), { code })
 }
 
-async function digest(text) {
+export async function digest(text) {
   const bytes = await crypto.subtle.digest('SHA-256', encoder.encode(text))
   return Array.from(new Uint8Array(bytes), byte => byte.toString(16).padStart(2, '0')).join('')
 }
@@ -75,9 +75,15 @@ export async function loadIndex(client) {
     if (error.code === 'NOT_FOUND') return { revision: null, entries: [] }
     throw error
   }
-  const { entries } = parse(file.content)
-  if (!nonempty(file.revision) || !validEntries(entries)) fail('ARCHIVE_CORRUPT', 'Invalid archive index')
-  return { revision: file.revision, entries }
+  if (!nonempty(file.revision)) fail('ARCHIVE_CORRUPT', 'Missing archive revision')
+  return { revision: file.revision, entries: parseIndex(file.content) }
+}
+
+// Offline imports must validate the same IDs and parent links before addressing any host document.
+export function parseIndex(content) {
+  const { entries } = parse(content)
+  if (!validEntries(entries)) fail('ARCHIVE_CORRUPT', 'Invalid archive index')
+  return entries
 }
 
 /** Supersession propagates along parent links within a branch. A fork pins its original main ancestor. */
@@ -99,6 +105,11 @@ export function staleIds({ entries }) {
 export async function readEdition(client, entry) {
   if (!validMetadata(entry)) fail('ARCHIVE_CORRUPT', 'Invalid edition reference')
   const { content } = await read(client, editionPath(entry.id))
+  return parseEdition(content, entry)
+}
+
+/** Decode only against an entry from the validated index. Keep the exact bytes used for its digest. */
+export async function parseEdition(content, entry) {
   const { edition } = parse(content)
   const fields = ['id', 'chapter', 'title', 'branch', 'parentId', 'createdAt']
   if (!validEdition(edition) || fields.some(key => edition[key] !== entry[key]) ||
