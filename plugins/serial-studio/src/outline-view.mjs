@@ -6,6 +6,8 @@ export function outlineView({ client, $, t, on, confirm, notify, download, dirty
   const notes = privateDoc(client, 'author-plan')
   let chapters = []
   let currentKey = ''
+  let selection
+  let progress = ''
 
   function plan() {
     if (!chapters.length) fail('selectBook')
@@ -14,9 +16,21 @@ export function outlineView({ client, $, t, on, confirm, notify, download, dirty
     if (key !== currentKey) {
       currentKey = key
       $('outlineResult').value = ''
-      $('progress').textContent = ''
+      progress = ''
     }
-    const { batches, characters } = outlineStats(chapters, rows)
+    selection = { rows, ...outlineStats(chapters, rows) }
+    return { rows, summary: render() }
+  }
+
+  // Repaint the last confirmed sample on a locale change. Never reparse
+  // unsubmitted boundary edits or discard existing evidence during repaint.
+  function render() {
+    if (!selection) {
+      $('estimate').textContent = t('selectBook')
+      return
+    }
+    const { rows, batches, characters } = selection
+    $('progress').textContent = progress ? t('batch') + ' ' + progress : ''
     const summary = [rows.length + ' / ' + chapters.length + ' ' + t('chapters'), characters + ' ' + t('units'), t('batch') + ' ' + batches].join(' · ')
     $('estimate').textContent = summary
     $('plan').replaceChildren(...rows.map(({index, reasons}) => {
@@ -28,7 +42,7 @@ export function outlineView({ client, $, t, on, confirm, notify, download, dirty
       li.append(reason)
       return li
     }))
-    return { rows, summary }
+    return summary
   }
 
   function detect() {
@@ -62,13 +76,15 @@ export function outlineView({ client, $, t, on, confirm, notify, download, dirty
     await runModel('abortExtract', signal => extractPlan(client, source, rows, {
       signal,
       onProgress({ done, total, markdown }) {
-        $('progress').textContent = t('batch') + ' ' + done + ' / ' + total
+        progress = done + ' / ' + total
+        $('progress').textContent = t('batch') + ' ' + progress
         $('outlineResult').value = markdown
       },
     }))
-    notify(t('outlines') + ' · ' + summary)
+    notify(t('outlines') + ' · ' + $('estimate').textContent)
   })
   return {
+    render,
     setBook(value) {
       chapters = value
       $('omit').value = ''

@@ -255,6 +255,19 @@ def exercise(page, origin, checks):
     reopened.locator("#toReader").click()
     expect(reopened.locator("#readerText")).to_have_text(accepted)
     check_restored_draft(fresh_page, reopened)
+    reopened.locator("#toOutline").click()
+    reopened.locator("#file").set_input_files({
+        "name": "sample.txt", "mimeType": "text/plain", "buffer": "第一章 岸边\n潮水涨了。".encode(),
+    })
+    reopened.locator("#yes").click()
+    expect(reopened.locator("#estimate")).to_contain_text("1 / 1 章")
+    reopened.locator("#starts").fill("27")
+    fresh_page.locator('iframe[title="插件界面"]').evaluate(
+        'el => el.contentWindow.postMessage({type:"denova:appearance",locale:"en-US",theme:"light"}, "*")')
+    expect(reopened.locator("#estimate")).to_contain_text("1 / 1 chapters")
+    expect(reopened.locator("#plan")).to_contain_text("岸边")
+    expect(reopened.locator("#starts")).to_have_value("27")
+    expect(reopened.locator("html")).to_have_attribute("data-theme", "light")
     assert checks == [True, True], "Incorrect request count, missing brief or leaked unused text"
 
 

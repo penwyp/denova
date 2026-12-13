@@ -316,7 +316,10 @@ on('searchBtn',async () => {
     const label = document.createElement('label')
     const check = document.createElement('input')
     check.type = 'checkbox'
-    label.append(check, document.createTextNode([card.title,t(card.kind),card.who,card.text,'“'+card.quote+'”'].filter(Boolean).join(' · ')))
+    const kind = document.createElement('span')
+    kind.dataset.t = card.kind
+    kind.textContent = t(card.kind)
+    label.append(check, kind, document.createTextNode([card.title,card.who,card.text,'“'+card.quote+'”'].filter(Boolean).join(' · ')))
     check.onchange = () => {
       selected = check.checked ? [...selected,card] : selected.filter(item => item !== card)
       markChanged()
@@ -464,9 +467,15 @@ async function start() {
   render()
   notify(t('ready'))
   window.addEventListener('denova:appearance', async () => {
+    const previous = document.documentElement.lang
     await appearance()
-    render()
-    renderVariants()
+    if (previous === document.documentElement.lang) return
+    if (!running) {
+      render()
+      renderVariants()
+    }
+    notify(running ? t('thinking') : '')
+    outline.render()
     archive.render()
   })
 }
