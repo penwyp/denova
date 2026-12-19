@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { BookOpenText, ChevronDown, FileText, LoaderCircle, RefreshCw, Sparkles, WandSparkles } from 'lucide-react'
+import { BookOpenText, Bookmark, ChevronDown, FileText, History, LoaderCircle, RefreshCw, Sparkles, WandSparkles } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { LORE_UPDATED_EVENT, type LoreUpdatedDetail } from '@/features/lore/events'
 import { useLocalAccess } from '@/features/remote-access/api'
@@ -38,8 +38,18 @@ export function ContinuationPanel({ projectId, compact, disabled, contextPending
   const [working, setWorking] = useState(false)
   const [shadowRunning, setShadowRunning] = useState(false)
   const [shadowSubmitted, setShadowSubmitted] = useState(0)
+  const [readerMode, setReaderMode] = useState(false)
+  const [snapshots, setSnapshots] = useState<Array<{ id: string; chapter: string; revision?: string; createdAt: string }>>([])
   const operation = useRef<AbortController | null>(null)
   const queryKey = ['book-continuation', projectId]
+  const snapshotKey = 'denova.reader.snapshots.' + projectId
+  useEffect(() => {
+    try {
+      setSnapshots(JSON.parse(localStorage.getItem(snapshotKey) || '[]'))
+    } catch {
+      setSnapshots([])
+    }
+  }, [snapshotKey])
   const { data, refetch } = useQuery({
     queryKey,
     queryFn: ({ signal }) => requestContinuation(projectId, false, signal),
@@ -87,11 +97,20 @@ export function ContinuationPanel({ projectId, compact, disabled, contextPending
         toast.warning(t('chat.continuation.changed'))
         return
       }
+
+  function saveReaderSnapshot() {
+    const snapshot = { id: crypto.randomUUID(), chapter: data.chapter, revision: data.revision, createdAt: new Date().toISOString() }
+    const next = [snapshot, ...snapshots].slice(0, 50)
+    setSnapshots(next)
+    localStorage.setItem(snapshotKey, JSON.stringify(next))
+    toast.success(t('chat.continuation.snapshotSaved'))
+  }
       const prompt = [
-        '进入“影子阅读 / 阅读式续写”模式。',
-        '基于当前正文末章、完整上下文、总纲、核心资料和已保存裁定，连续生成后续三章候选正文。',
-        '每章单独标记“候选第 N 章”，保持原文叙事节奏；不要修改正文、不要写入文件、不要把候选内容当成事实。',
-        '先生成完三章再结束本轮。用户只阅读，不需要解释过程；每章末尾保留一个简短的“本章承接依据”标记。',
+        '进入“阅读模式 / 影子分支自动续写”模式。',
+        '基于当前正文末章、完整上下文、总纲、核心资料和已保存裁定，持续生成后续候选章节。',
+        '使用推荐的自动 write 流程，但写入目标只能是本项目的 shadow branch / reader cache，绝不能修改正式正文、正式章节树、正式资料或作者裁定。',
+        '始终维持至少 3 章可读缓冲：每完成一章就立即写入 shadow branch，再继续生成下一章；不要等待用户点击保存。',
+        '用户只阅读，不需要解释过程；每章末尾保留简短承接依据和来源修订号。遇到冲突或缺证就暂停并标待核。',
         '交接资料：' + result.prompt,
       ].join('\\n')
       await onGenerate(prompt, result.revision)
@@ -169,14 +188,24 @@ export function ContinuationPanel({ projectId, compact, disabled, contextPending
             {working ? <LoaderCircle className="animate-spin" data-icon="inline-start" /> : <RefreshCw data-icon="inline-start" />}
             {t(working ? 'chat.continuation.syncing' : 'chat.continuation.sync')}
           </Button>
-          <Button type="button" size="sm" variant="outline" className="w-full text-xs"
+          <Button type="button" size="sm" variant={readerMode ? 'default' : 'outline'} className="w-full text-xs"
             disabled={disabled || working || shadowRunning || empty || !!blocked}
-            onClick={() => void startShadowReading()}>
+            onClick={() => {
+              const next = !readerMode
+              setReaderMode(next)
+              if (next) void startShadowReading()
+            }}>
             {shadowRunning ? <LoaderCircle className="animate-spin" data-icon="inline-start" /> : <WandSparkles data-icon="inline-start" />}
-            {shadowRunning ? t('chat.continuation.shadowPreparing') : t('chat.continuation.shadow')}
+            {readerMode ? t('chat.continuation.shadowActive') : (shadowRunning ? t('chat.continuation.shadowPreparing') : t('chat.continuation.shadow'))}
           </Button>
         </div>
         {shadowSubmitted > 0 && <p className="mt-1.5 text-muted-foreground">{t('chat.continuation.shadowProgress', { count: shadowSubmitted })}</p>}
+        {readerMode && <div className="mt-2 flex flex-wrap items-center gap-1.5">
+          <Button type="button" size="sm" variant="outline" className="text-xs" onClick={saveReaderSnapshot}>
+            <Bookmark data-icon="inline-start" />{t('chat.continuation.snapshot')}
+          </Button>
+          <span className="text-muted-foreground"><History className="mr-1 inline size-3.5" />{t('chat.continuation.snapshotCount', { count: snapshots.length })}</span>
+        </div>}
         {blocked && <p className="mt-1.5 text-muted-foreground">{blocked}</p>}
         {expanded && <div className="mt-1.5 grid grid-cols-1 gap-0.5">
           {data.documents?.map((path) => (
