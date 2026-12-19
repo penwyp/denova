@@ -28,6 +28,7 @@ type OrchestratorMiddleware struct {
 	agentKind           string
 	policyKind          string
 	toolSettings        config.ResolvedAgentToolSettings
+	toolSettingsSource  func() config.ResolvedAgentToolSettings
 	enforceToolSettings bool
 	workspace           string
 	toolResultMaxBytes  int
@@ -41,6 +42,7 @@ type OrchestratorConfig struct {
 	AgentKind           string
 	PolicyKind          string
 	ToolSettings        config.ResolvedAgentToolSettings
+	ToolSettingsSource  func() config.ResolvedAgentToolSettings
 	EnforceToolSettings bool
 	Workspace           string
 	ToolResultMaxBytes  int
@@ -52,6 +54,7 @@ func NewOrchestratorMiddleware(cfg OrchestratorConfig) *OrchestratorMiddleware {
 		agentKind:           cfg.AgentKind,
 		policyKind:          cfg.PolicyKind,
 		toolSettings:        cfg.ToolSettings,
+		toolSettingsSource:  cfg.ToolSettingsSource,
 		enforceToolSettings: cfg.EnforceToolSettings,
 		workspace:           cfg.Workspace,
 		toolResultMaxBytes:  cfg.ToolResultMaxBytes,
@@ -68,7 +71,7 @@ func (m *OrchestratorMiddleware) Configuration() OrchestratorConfig {
 	}
 	return OrchestratorConfig{
 		AgentKind: m.agentKind, PolicyKind: m.effectivePolicyKind(), ToolSettings: m.toolSettings,
-		EnforceToolSettings: m.enforceToolSettings, Workspace: m.workspace,
+		EnforceToolSettings: m.enforceToolSettings, ToolSettingsSource: m.toolSettingsSource, Workspace: m.workspace,
 		ToolResultMaxBytes: m.toolResultLimitBytes(),
 	}
 }
@@ -363,7 +366,11 @@ func (m *OrchestratorMiddleware) buildToolDecision(ctx context.Context, toolCtx 
 		decision.Reason = "[tool error] Use a project-relative manuscript, setting or reference text file for this review. Use query_lore_items for enabled Lore or query_story_evidence for the imported archive."
 		return decision
 	}
-	if m != nil && m.enforceToolSettings && manifest.Capability != "" && !config.AgentToolAllowed(m.toolSettings, manifest.Capability) {
+	settings := m.toolSettings
+	if m != nil && m.toolSettingsSource != nil {
+		settings = m.toolSettingsSource()
+	}
+	if m != nil && m.enforceToolSettings && manifest.Capability != "" && !config.AgentToolAllowed(settings, manifest.Capability) {
 		decision.Action = "blocked"
 		decision.Reason = disabledToolCapabilityMessage(manifest.Name, manifest.Capability)
 	}

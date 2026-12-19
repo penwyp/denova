@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { BookOpenText, ChevronDown, FileText, LoaderCircle, RefreshCw, Sparkles } from 'lucide-react'
+import { BookOpenText, ChevronDown, FileText, LoaderCircle, RefreshCw, Sparkles, WandSparkles } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { LORE_UPDATED_EVENT, type LoreUpdatedDetail } from '@/features/lore/events'
 import { useLocalAccess } from '@/features/remote-access/api'
@@ -36,6 +36,8 @@ export function ContinuationPanel({ projectId, compact, disabled, contextPending
   const navigation = useToolNavigation()
   const [expanded, setExpanded] = useState(false)
   const [working, setWorking] = useState(false)
+  const [shadowRunning, setShadowRunning] = useState(false)
+  const [shadowSubmitted, setShadowSubmitted] = useState(0)
   const operation = useRef<AbortController | null>(null)
   const queryKey = ['book-continuation', projectId]
   const { data, refetch } = useQuery({
@@ -73,6 +75,32 @@ export function ContinuationPanel({ projectId, compact, disabled, contextPending
         if (!signal.aborted) toast.error(t('home.package.unsaved'))
         return
       }
+
+  async function startShadowReading() {
+    if (operation.current || shadowRunning || disabled || empty || blocked) return
+    setShadowRunning(true)
+    setShadowSubmitted(0)
+    try {
+      if (!(await onFlush())) return
+      const result = await requestContinuation(projectId, true, new AbortController().signal)
+      if (!result?.prompt || !result.revision || result.status !== 'ready') {
+        toast.warning(t('chat.continuation.changed'))
+        return
+      }
+      const prompt = [
+        '进入“影子阅读 / 阅读式续写”模式。',
+        '基于当前正文末章、完整上下文、总纲、核心资料和已保存裁定，连续生成后续三章候选正文。',
+        '每章单独标记“候选第 N 章”，保持原文叙事节奏；不要修改正文、不要写入文件、不要把候选内容当成事实。',
+        '先生成完三章再结束本轮。用户只阅读，不需要解释过程；每章末尾保留一个简短的“本章承接依据”标记。',
+        '交接资料：' + result.prompt,
+      ].join('\\n')
+      await onGenerate(prompt, result.revision)
+      setShadowSubmitted(3)
+      toast.success(t('chat.continuation.shadowSubmitted'))
+    } finally {
+      setShadowRunning(false)
+    }
+  }
       if (signal.aborted) return
       const result = await requestContinuation(projectId, true, signal)
       if (signal.aborted) return
@@ -141,7 +169,14 @@ export function ContinuationPanel({ projectId, compact, disabled, contextPending
             {working ? <LoaderCircle className="animate-spin" data-icon="inline-start" /> : <RefreshCw data-icon="inline-start" />}
             {t(working ? 'chat.continuation.syncing' : 'chat.continuation.sync')}
           </Button>
+          <Button type="button" size="sm" variant="outline" className="w-full text-xs"
+            disabled={disabled || working || shadowRunning || empty || !!blocked}
+            onClick={() => void startShadowReading()}>
+            {shadowRunning ? <LoaderCircle className="animate-spin" data-icon="inline-start" /> : <WandSparkles data-icon="inline-start" />}
+            {shadowRunning ? t('chat.continuation.shadowPreparing') : t('chat.continuation.shadow')}
+          </Button>
         </div>
+        {shadowSubmitted > 0 && <p className="mt-1.5 text-muted-foreground">{t('chat.continuation.shadowProgress', { count: shadowSubmitted })}</p>}
         {blocked && <p className="mt-1.5 text-muted-foreground">{blocked}</p>}
         {expanded && <div className="mt-1.5 grid grid-cols-1 gap-0.5">
           {data.documents?.map((path) => (

@@ -480,6 +480,10 @@ func buildChatModelAgentAssembly(ctx context.Context, cfg *config.Config, spec c
 		agenttoolruntime.NewOrchestratorMiddleware(agenttoolruntime.OrchestratorConfig{
 			AgentKind: spec.Kind, PolicyKind: firstNonEmpty(spec.ToolPolicyKind, spec.Kind),
 			ToolSettings: spec.ToolSettings, EnforceToolSettings: true,
+			ToolSettingsSource: func() config.ResolvedAgentToolSettings {
+				if cfg == nil { return spec.ToolSettings }
+				return config.ResolveAgentTools(cfg, spec.Kind)
+			},
 			Workspace: workspace, ToolResultMaxBytes: toolresult.LimitBytes(cfg),
 		}),
 		agentrun.NewModelInputLoggingMiddleware(
