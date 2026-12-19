@@ -62,9 +62,9 @@ func NewOrchestratorMiddleware(cfg OrchestratorConfig) *OrchestratorMiddleware {
 	}
 }
 
-// Configuration returns the immutable policy snapshot captured when the
-// middleware was assembled. It is safe for diagnostics and architecture tests;
-// mutating the returned value cannot change an admitted Agent run.
+// Configuration returns the captured policy and, when available, the live
+// settings source used by the interceptor. It is safe for diagnostics and
+// architecture tests; mutating the returned value cannot change a run.
 func (m *OrchestratorMiddleware) Configuration() OrchestratorConfig {
 	if m == nil {
 		return OrchestratorConfig{}
